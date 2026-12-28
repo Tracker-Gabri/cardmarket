@@ -1,7 +1,7 @@
 """Rarità, versione, numero, prodotto TCGplayer e foto esatti di ogni carta, da CardTrader (serve CARDTRADER_TOKEN).
 
 CardTrader collega ogni sua scheda all'id Cardmarket, quindi distingue anche le versioni che nel listino
-Cardmarket hanno lo stesso nome (V.1, V.2...). Risultato: dati/catalogo/cardtrader.json
+Cardmarket hanno lo stesso nome (V.1, V.2...). Risultato: un file per gioco in dati/catalogo/cardtrader/
 Uso: python scripts/dettagli.py [prova]
 """
 import json
@@ -10,10 +10,10 @@ import sys
 import time
 from collections import Counter, defaultdict
 
-from comune import CATALOGO, scarica_json, scrivi
+from comune import CATALOGO, GIOCHI, scarica_json, scrivi
 
 API = "https://api.cardtrader.com/api/v2"
-GIOCHI_CT = {5: "pokemon", 4: "yugioh", 9: "dragonball", 15: "onepiece"}
+GIOCHI_CT = {g["ct"]: slug for slug, g in GIOCHI.items() if g.get("ct")}
 
 
 def rarita(b):
@@ -62,36 +62,37 @@ def main(prova):
     if prova:
         giochi_disponibili(h)
         return
-    tabelle = {"rar": {"": 0}, "ver": {"": 0}}
-    carte, errori, conta = defaultdict(list), 0, Counter()
+    tabelle = {g: {"rar": {"": 0}, "ver": {"": 0}, "carte": {}} for g in GIOCHI_CT.values()}
+    errori, conta = Counter(), Counter()
     for n, e in enumerate(esp, 1):
+        gioco = GIOCHI_CT[e["game_id"]]
+        t = tabelle[gioco]
         try:
             schede = scarica_json(f"{API}/blueprints/export?expansion_id={e['id']}", headers=h)
         except RuntimeError as err:
-            errori += 1
+            errori[gioco] += 1
             print("  ", err, flush=True)
-            if errori > 40:
-                raise
             continue
         for b in schede:
             cm = b.get("card_market_ids") or []
-            conta[GIOCHI_CT[e["game_id"]], "con id" if cm else "senza id"] += 1
+            conta[gioco, "con id" if cm else "senza id"] += 1
             for i in cm:
-                carte[str(i)].append([
-                    b["id"], numero(b),
-                    tabelle["rar"].setdefault(rarita(b), len(tabelle["rar"])),
-                    tabelle["ver"].setdefault(b.get("version") or "", len(tabelle["ver"])),
-                    b.get("tcg_player_id") or 0,
-                    # Con l'id TCGplayer la foto esatta c'è già: si salva solo il nome delle altre
-                    "" if b.get("tcg_player_id") else (b.get("image_url") or "").rsplit("/preview_", 1)[-1]])
+                # Due schede per lo stesso id non dovrebbero esistere: si tiene la prima
+                t["carte"].setdefault(str(i), [
+                    b["id"], numero(b), t["rar"].setdefault(rarita(b), len(t["rar"])),
+                    t["ver"].setdefault(b.get("version") or "", len(t["ver"])), b.get("tcg_player_id") or 0])
         if n % 200 == 0:
             print(f"{n}/{len(esp)}", flush=True)
         time.sleep(0.12)
-    if len(carte) < 50000:
-        raise SystemExit(f"Solo {len(carte)} carte: tengo i dettagli precedenti")
-    scrivi(CATALOGO / "cardtrader.json", {"rar": list(tabelle["rar"]), "ver": list(tabelle["ver"]), "carte": carte})
-    print(len(carte), "id Cardmarket,", errori, "errori,", dict(conta))
-    print("con più schede:", sum(1 for v in carte.values() if len(v) > 1))
+    for gioco, t in tabelle.items():
+        f = CATALOGO / "cardtrader" / f"{gioco}.json"
+        prima = len(json.loads(f.read_text(encoding="utf-8"))["carte"]) if f.exists() else 0
+        print(gioco, len(t["carte"]), "id Cardmarket,", errori[gioco], "errori,", conta[gioco, "senza id"], "schede senza id")
+        # Una lettura incompleta non deve cancellare i dettagli già raccolti
+        if len(t["carte"]) < 0.95 * prima or not t["carte"]:
+            print(f"::warning::{gioco}: lettura incompleta, tengo i dettagli precedenti")
+            continue
+        scrivi(f, {"rar": list(t["rar"]), "ver": list(t["ver"]), "carte": t["carte"]})
 
 
 if __name__ == "__main__":
