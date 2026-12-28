@@ -6,7 +6,6 @@ Uso: python scripts/dettagli.py [prova]
 """
 import json
 import os
-import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -33,28 +32,35 @@ def numero(b):
     return ""
 
 
+def giochi_disponibili(h):
+    """Per ogni gioco di CardTrader: numero di set e, da un set recente, collegamenti Cardmarket, rarità e lingue."""
+    nomi = scarica_json(f"{API}/games", headers=h)
+    nomi = {g["id"]: g.get("display_name") or g["name"] for g in (nomi["array"] if isinstance(nomi, dict) else nomi)}
+    esp = defaultdict(list)
+    for e in scarica_json(f"{API}/expansions", headers=h):
+        esp[e["game_id"]].append(e)
+    for g, lista in sorted(esp.items()):
+        for e in sorted(lista, key=lambda e: -e["id"])[len(lista) // 3:][:1]:
+            try:
+                b = scarica_json(f"{API}/blueprints/export?expansion_id={e['id']}", headers=h)
+                offerte = scarica_json(f"{API}/marketplace/products?expansion_id={e['id']}", headers=h)
+            except RuntimeError as err:
+                print(g, nomi.get(g), err)
+                continue
+            proprieta = Counter(k for x in b for k in x.get("fixed_properties") or {})
+            lingue = Counter(str(v) for l in offerte.values() for o in l
+                             for k, v in (o.get("properties_hash") or {}).items() if k.endswith("language"))
+            print("##", g, nomi.get(g), len(lista), "set |", e["name"], len(b), "schede, con id Cardmarket",
+                  sum(bool(x.get("card_market_ids")) for x in b), "TCGplayer", sum(bool(x.get("tcg_player_id")) for x in b),
+                  "Scryfall", sum(bool(x.get("scryfall_id")) for x in b), "|", dict(proprieta), "|", dict(lingue.most_common(14)))
+            time.sleep(1.1)
+
+
 def main(prova):
     h = {"Authorization": f"Bearer {os.environ['CARDTRADER_TOKEN']}"}
     esp = [e for e in scarica_json(f"{API}/expansions", headers=h) if e["game_id"] in GIOCHI_CT]
     if prova:
-        # Un set per gioco con le lingue delle offerte, e le serie giapponesi di Yu-Gi-Oh! presenti
-        dl = [e for e in esp if e["game_id"] == 4 and re.search(r"duelist legacy|^dl\d", f"{e['name']} {e['code']}", re.I)]
-        print("Duelist Legacy:", dl)
-        scelte = dl[:2] + [e for e in esp if e.get("code", "").lower() in ("op01", "op05", "fb01", "bt1", "sv1s")]
-        for e in scelte:
-            b = scarica_json(f"{API}/blueprints/export?expansion_id={e['id']}", headers=h)
-            offerte = scarica_json(f"{API}/marketplace/products?expansion_id={e['id']}", headers=h)
-            print("##", GIOCHI_CT[e["game_id"]], e, len(b), "schede")
-            x = {k: v for k, v in (b[0] if b else {}).items()}
-            print(json.dumps(x, ensure_ascii=False)[:1500])
-            lingue = Counter()
-            for x in b:
-                for o in offerte.get(str(x["id"]), []):
-                    pr = o.get("properties_hash") or {}
-                    lingue.update((k, str(v), "più id" if len(x.get("card_market_ids") or []) > 1 else "un id") for k, v in pr.items() if "language" in k)
-            print(lingue.most_common(20))
-            print("esempio offerta:", json.dumps({k: v for k, v in next((o[0] for o in offerte.values() if o), {}).items() if k != "user"}, ensure_ascii=False)[:900])
-            time.sleep(1.1)
+        giochi_disponibili(h)
         return
     tabelle = {"rar": {"": 0}, "ver": {"": 0}}
     carte, errori, conta = defaultdict(list), 0, Counter()
