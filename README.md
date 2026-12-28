@@ -4,7 +4,7 @@ Pagina: https://tracker-gabri.github.io/cardmarket/
 
 Progetto personale, non affiliato a Cardmarket né agli altri siti e marchi citati.
 
-Pagina web con tutte le carte singole di Pokémon, Yu-Gi-Oh!, Dragon Ball e One Piece presenti su Cardmarket (circa 192.000 stampe) e i prezzi a confronto. Si apre da qualsiasi telefono, tablet o PC.
+Pagina web con tutte le carte singole dei 23 giochi presenti su Cardmarket (circa 454.000 stampe: Pokémon, Yu-Gi-Oh!, One Piece, Dragon Ball, Magic, Lorcana, Riftbound, Digimon, Star Wars Unlimited, Gundam, Flesh and Blood e altri) e i prezzi a confronto. Si apre da qualsiasi telefono, tablet o PC.
 
 ## Da dove arrivano i prezzi
 
@@ -27,9 +27,13 @@ Su GitHub: **Settings → Secrets and variables → Actions → New repository s
 
 Poi **Actions → Aggiorna prezzi → Run workflow**.
 
+## Lingue e foil
+
+Cardmarket pubblica un solo prezzo per carta, non divide le lingue. I prezzi per lingua sono l'offerta più bassa su CardTrader in ciascuna lingua: si vedono nella scheda e si possono scegliere dal filtro. CardTrader non copre Weiss Schwarz, World of Warcraft, Star Wars Destiny, Battle Spirits Saga, The Spoils, My Little Pony e Dragoborne. Il prezzo foil (reverse per i Pokémon) viene da Cardmarket.
+
 ## Rarità e versioni
 
-`scripts/rarita.py` mette a confronto le fonti legate a ogni carta: CardTrader e TCGdex (che indicano l'id Cardmarket), TCGplayer (tramite l'id fornito da CardTrader) e YAML Yugi (rarità esistenti per ogni numero). Vince la maggioranza. Se le fonti si contraddicono, o nessuna indica quella precisa carta, la pagina elenca le possibilità con "da verificare". Per vederle tutte basta scrivere "da verificare" nella ricerca.
+`scripts/rarita.py` mette a confronto le fonti legate a ogni carta: CardTrader e TCGdex (che indicano l'id Cardmarket), Scryfall (Magic, stesso id), TCGplayer (tramite l'id fornito da CardTrader) e YAML Yugi (rarità esistenti per ogni numero). Vince la maggioranza. Se le fonti si contraddicono, o nessuna indica quella precisa carta, la pagina elenca le possibilità con "da verificare". Per vederle tutte basta scrivere "da verificare" nella ricerca.
 
 Una carta controllata di persona su Cardmarket si può confermare in `dati/catalogo/verificate.json`, con l'id che compare nell'indirizzo `idProduct=`:
 
@@ -63,13 +67,16 @@ python scripts/prezzi.py
 python -m http.server 8765 -d site
 ```
 
-`python scripts/catalogo.py` ricostruisce il catalogo da zero (circa 1.600 richieste, 15-30 minuti).
+`python scripts/catalogo.py` ricostruisce il catalogo da zero (circa 4.000 richieste, 30-60 minuti).
 
 ## Limiti noti
 
 - I file pubblici di Cardmarket non contengono il nome delle espansioni, la rarità o le foto. Nomi e foto sono abbinati in automatico e possono essere imprecisi.
 - CardTrader non ha molte edizioni giapponesi di Yu-Gi-Oh!: quando un numero esiste in più rarità restano "da verificare".
 - Il prezzo "da" di Cardmarket comprende ogni lingua e condizione.
+- Le rarità Digimon di CardTrader sono sbagliate e non si usano: valgono quelle di TCGplayer.
+- Flesh and Blood: Cardmarket separa normale e foil, CardTrader no. Quelle carte hanno "versione da verificare" e nessun prezzo CardTrader.
+- Per The Spoils e My Little Pony nessuna fonte ha rarità o nomi delle espansioni.
 - Dragon Ball comprende Super Masters e Fusion World; le serie più vecchie (Carddass, Panini) non sono nel listino.
 
 Fonti: Cardmarket, [TCGdex](https://tcgdex.dev), [TCGCSV](https://tcgcsv.com), [YAML Yugi](https://github.com/DawnbrandBots/yaml-yugi), [PokéAPI](https://pokeapi.co).

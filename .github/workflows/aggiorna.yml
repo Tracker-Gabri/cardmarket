@@ -14,7 +14,7 @@ on:
         default: false
       minuti:
         description: Minuti massimi per CardTrader
-        default: "100"
+        default: "150"
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   aggiorna:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 300
     environment:
       name: github-pages
       url: ${{ steps.pubblica.outputs.page_url }}
@@ -47,7 +47,7 @@ jobs:
           if git ls-remote --exit-code origin storico >/dev/null; then
             git fetch --depth 1 origin storico
             mkdir -p dati/storico && git archive FETCH_HEAD | tar -x -C dati/storico
-            ls dati/storico/*.npz
+            ls dati/storico/*.npz dati/storico/tcg
           elif [ $? -ne 2 ]; then exit 1; fi
 
       # Il lunedì si cercano le espansioni nuove. Se una fonte non risponde resta il catalogo precedente.

@@ -19,7 +19,7 @@ import tcgplayer
 from comune import CATALOGO, GIOCHI, SITO, cardmarket, codice, pulisci, scarica, scarica_json, scrivi
 
 STATO = CATALOGO.parent / "stato"  # prezzi CardTrader/eBay già raccolti, riusati tra un giro e l'altro
-MINUTI_CARDTRADER = float(os.environ.get("MINUTI_CARDTRADER") or 100)
+MINUTI_CARDTRADER = float(os.environ.get("MINUTI_CARDTRADER") or 150)
 EBAY_CHIAMATE = int(os.environ.get("EBAY_CHIAMATE") or 4500)
 
 
