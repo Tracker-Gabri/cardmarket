@@ -1,4 +1,8 @@
-# Listino Carte
+# cardmarket: Listino Carte
+
+Pagina: https://tracker-gabri.github.io/cardmarket/
+
+Progetto personale, non affiliato a Cardmarket né agli altri siti e marchi citati.
 
 Pagina web con tutte le carte singole di Pokémon, Yu-Gi-Oh!, Dragon Ball e One Piece presenti su Cardmarket (circa 192.000 stampe) e i prezzi a confronto. Si apre da qualsiasi telefono, tablet o PC.
 
