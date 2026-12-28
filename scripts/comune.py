@@ -97,6 +97,7 @@ def codice(nome):
 def norm(nome):
     """Chiave di confronto: senza parentesi, accenti e punteggiatura."""
     n = html.unescape(html.unescape(nome))
+    n = re.sub(r"\(Delta Species\)|δ\s*Delta Species", " δ ", n)  # stessa carta, due modi di scriverla
     n = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", n)
     n = re.sub(r"\s-\s[A-Z0-9/-]*\d[A-Z0-9/-]*\s*$", "", n.strip())
     n = n.replace("δ", " delta ").replace("★", " star ")
