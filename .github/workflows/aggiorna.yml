@@ -12,6 +12,9 @@ on:
         description: Ricostruisci anche il catalogo (nuove espansioni)
         type: boolean
         default: false
+      minuti:
+        description: Minuti massimi per CardTrader
+        default: "100"
 
 permissions:
   contents: write
@@ -59,6 +62,7 @@ jobs:
       - name: Prezzi
         run: python scripts/prezzi.py
         env:
+          MINUTI_CARDTRADER: ${{ inputs.minuti }}
           CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }}
           EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
           EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}

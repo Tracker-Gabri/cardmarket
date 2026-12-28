@@ -17,7 +17,7 @@ from statistics import median
 from comune import CATALOGO, GIOCHI, SITO, cardmarket, codice, pulisci, scarica, scarica_json, scrivi
 
 STATO = CATALOGO.parent / "stato"  # prezzi CardTrader/eBay già raccolti, riusati tra un giro e l'altro
-MINUTI_CARDTRADER = 100
+MINUTI_CARDTRADER = float(os.environ.get("MINUTI_CARDTRADER") or 100)
 EBAY_CHIAMATE = int(os.environ.get("EBAY_CHIAMATE") or 4500)
 
 
@@ -81,6 +81,8 @@ def cardtrader(token, cambio):
         stato["esp"][str(e["id"])] = datetime.now(timezone.utc).isoformat(timespec="minutes")
         stato["nomi"][str(e["id"])] = [e["name"], (e.get("code") or "").upper()]
         fatte += 1
+        if fatte % 50 == 0:
+            print(f"  CardTrader: {fatte}/{len(esp)} espansioni", flush=True)
         time.sleep(1.05)
     scrivi(p, stato)
     print(f"CardTrader: {fatte}/{len(esp)} espansioni, {len(stato['prezzi'])} prezzi")
