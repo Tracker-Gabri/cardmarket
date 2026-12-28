@@ -6,6 +6,7 @@ Uso: python scripts/dettagli.py [prova]
 """
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -36,14 +37,24 @@ def main(prova):
     h = {"Authorization": f"Bearer {os.environ['CARDTRADER_TOKEN']}"}
     esp = [e for e in scarica_json(f"{API}/expansions", headers=h) if e["game_id"] in GIOCHI_CT]
     if prova:
-        for g in GIOCHI_CT:
-            mie = [e for e in esp if e["game_id"] == g]
-            for e in mie[:: max(1, len(mie) // 3)][:3]:
-                b = scarica_json(f"{API}/blueprints/export?expansion_id={e['id']}", headers=h)
-                print("##", GIOCHI_CT[g], e, len(b))
-                for x in b[:: max(1, len(b) // 2)][:2]:
-                    x = {k: v for k, v in x.items() if k != "editable_properties"}
-                    print(json.dumps(x, ensure_ascii=False)[:900])
+        # Un set per gioco con le lingue delle offerte, e le serie giapponesi di Yu-Gi-Oh! presenti
+        dl = [e for e in esp if e["game_id"] == 4 and re.search(r"duelist legacy|^dl\d", f"{e['name']} {e['code']}", re.I)]
+        print("Duelist Legacy:", dl)
+        scelte = dl[:2] + [e for e in esp if e.get("code", "").lower() in ("op01", "op05", "fb01", "bt1", "sv1s")]
+        for e in scelte:
+            b = scarica_json(f"{API}/blueprints/export?expansion_id={e['id']}", headers=h)
+            offerte = scarica_json(f"{API}/marketplace/products?expansion_id={e['id']}", headers=h)
+            print("##", GIOCHI_CT[e["game_id"]], e, len(b), "schede")
+            x = {k: v for k, v in (b[0] if b else {}).items()}
+            print(json.dumps(x, ensure_ascii=False)[:1500])
+            lingue = Counter()
+            for x in b:
+                for o in offerte.get(str(x["id"]), []):
+                    pr = o.get("properties_hash") or {}
+                    lingue.update((k, str(v), "più id" if len(x.get("card_market_ids") or []) > 1 else "un id") for k, v in pr.items() if "language" in k)
+            print(lingue.most_common(20))
+            print("esempio offerta:", json.dumps({k: v for k, v in next((o[0] for o in offerte.values() if o), {}).items() if k != "user"}, ensure_ascii=False)[:900])
+            time.sleep(1.1)
         return
     tabelle = {"rar": {"": 0}, "ver": {"": 0}}
     carte, errori, conta = defaultdict(list), 0, Counter()
