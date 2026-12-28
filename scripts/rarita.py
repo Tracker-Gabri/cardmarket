@@ -74,7 +74,12 @@ BANDAI = _tabella(
              "Infinite Saiyan Rare; Son Gohan Rare; Destruction Rare; Noble Hero Rare; Ignoble Villain Rare; Reboot Leader Rare"),
     ("F", 1, "Feature Rare"), ("", 1, "Promo=PR; Token"))
 
-TABELLE = {"pokemon": POKEMON, "yugioh": YUGIOH, "onepiece": BANDAI, "dragonball": BANDAI}
+# Le sigle deboli (gruppo vuoto) dicono da dove viene la carta, non la rarità: valgono solo se non c'è altro
+MAGIC = _tabella(
+    ("C", 1, "Common=C"), ("U", 1, "Uncommon=U"), ("R", 1, "Rare=R"), ("M", 1, "Mythic Rare=Mythic=M"),
+    ("", 1, "Terra base=L=Land=Basic Land; Token=T; Promo=P; Speciale=S=Special=Bonus"))
+
+TABELLE = {"pokemon": POKEMON, "yugioh": YUGIOH, "onepiece": BANDAI, "dragonball": BANDAI, "magic": MAGIC}
 
 
 def registra(slug, nomi):

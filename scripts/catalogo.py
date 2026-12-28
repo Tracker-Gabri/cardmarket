@@ -52,6 +52,8 @@ def gruppi_tcg(cache, categoria):
             if "Number" not in ext and "Rarity" not in ext:
                 continue  # buste, box e accessori
             num = ext.get("Number", "")
+            if categoria in (20, 63):  # Weiss Schwarz e Digimon: "BT3-071 R", la rarità segue il numero
+                num = num.split(" ")[0]
             if categoria == 24:  # Final Fantasy: "15-119C" ha la rarità in coda
                 num = re.sub(r"(\d)[A-Z]$", r"\1", num)
             r = {"id": p["productId"], "num": num, "rar": ext.get("Rarity", ""), "nome": p["name"], "cat": categoria}
@@ -228,6 +230,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
         return rarita.nome(gioco, testo, esp[esp_di[i]][2] == "JP")
 
     esp_di = {p["idProduct"]: p["idExpansion"] for p in tutti}
+    nomi_cm = {p["idProduct"]: p["name"] for p in tutti}
     dati = {}
     for p in tutti:
         i = p["idProduct"]
@@ -304,12 +307,12 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
         visti = {(r["num"], r["id"], r["rar"]) for g in tcg for rs in g["carte"].values() for r in rs}
         for n, _, x in visti:
             v = rarita.nome(gioco, x)
-            if v and v[1] not in ("", "SP", "T", "G"):
+            if v and v[1] not in ("", "SP", "T", "G") and v[2] == 1:
                 per_codice[n][v] += 1
         for p in tutti:
             b = ct["carte"].get(str(p["idProduct"]))
             v = b and rarita.nome(gioco, ct["rar"][b[0][2]])
-            if p["cod"] and v and v[1] not in ("", "SP", "T", "G", "F"):
+            if p["cod"] and v and v[1] not in ("", "SP", "T", "G", "F") and v[2] == 1:
                 per_codice[p["cod"]][v] += 1
         for p in tutti:
             c, voti = dati[p["idProduct"]], per_codice.get(p["cod"])
@@ -377,6 +380,8 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
     viste = json.loads((CATALOGO / "verificate.json").read_text(encoding="utf-8"))
     for i, c in dati.items():
         c["rar"], c["certa"] = esiti[i]
+        if gioco == "magic" and (m := re.search(r"^(Art Series):|\b(Token|Emblem)\b", nomi_cm[i])):
+            c["rar"], c["certa"] = m[1] or m[2], True
         b = ct["carte"].get(str(i))
         tipo = ct["rar"][b[0][2]] if b else ""
         if str(i) in viste:  # controllata a mano su Cardmarket

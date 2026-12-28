@@ -36,7 +36,7 @@ GIOCHI = {
     "wow": {"nome": "World of Warcraft", "cm": 2, "tcg": [13]},
     "destiny": {"nome": "Star Wars Destiny", "cm": 15, "tcg": [26]},
     "spoils": {"nome": "The Spoils", "cm": 5, "tcg": []},
-    "mylittlepony": {"nome": "My Little Pony", "cm": 12, "tcg": [21, 38]},
+    "mylittlepony": {"nome": "My Little Pony", "cm": 12, "tcg": [38]},
     "dragoborne": {"nome": "Dragoborne", "cm": 11, "tcg": [28]},
 }
 
