@@ -142,7 +142,9 @@ const G={pokemon:{n:"Pokémon",cm:"Pokemon",ct:"pokemon/categories/pokemon-singl
 // Lingue delle offerte CardTrader: nome e numero della lingua nei filtri di Cardmarket
 const L={it:["Italiano",5],en:["Inglese",1],jp:["Giapponese",7],de:["Tedesco",3],fr:["Francese",2],es:["Spagnolo",4],pt:["Portoghese",8],kr:["Coreano",10],"zh-CN":["Cinese semplificato",6],"zh-TW":["Cinese tradizionale",11],ru:["Russo",9]};
 const nomeL=l=>L[l]?.[0]||l;
-const SLUG=Object.keys(G),PASSO=1e6,PAGINA=60;
+// Giochi mostrati: gli altri restano definiti sopra, spenti
+const ATTIVI=["pokemon","yugioh","onepiece","dragonball","magic","lorcana","riftbound"];
+const SLUG=ATTIVI,PASSO=1e6,PAGINA=60;
 const $=s=>document.getElementById(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const nor=s=>s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -152,7 +154,7 @@ const salva=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{avvisa("
 // Preferite e prezzi Mercari: chiave "gioco:idCardmarket"
 let pref=new Set(leggi("preferite",[])),yen=leggi("yen",{});
 let D={},info=null,gioco=leggi("giocoScelto","pokemon"),ris=[],mostrate=0,soloPref=false,giro=0;
-if(gioco!=="tutti"&&!G[gioco])gioco="tutti";
+if(gioco!=="tutti"&&!SLUG.includes(gioco))gioco="pokemon";
 
 let tAvviso;function avvisa(t){const a=$("avviso");a.textContent=t;a.hidden=false;clearTimeout(tAvviso);tAvviso=setTimeout(()=>a.hidden=true,4000)}
 
@@ -171,13 +173,13 @@ const attesaL={};
 function caricaLingue(s){return attesaL[s]??=fetch(`dati/lingue/${s}.json?v=${encodeURIComponent(info.generato)}`).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(f=>{
   const out={};for(const l in f){let n=0;out[l]=new Map(f[l][0].map((x,k)=>[n+=x,f[l][1][k]]))}return D[s].li=out}).catch(e=>{delete attesaL[s];throw e})}
 let lingua1="";
-// In quella lingua: c'è un'offerta CardTrader oppure l'edizione è solo giapponese
-const inLingua=(d,i)=>d.li?.[lingua1]?.has(i)||lingua1==="jp"&&d.esp[d.e[i]][3]==="JP";
+// In quella lingua: c'è un'offerta CardTrader oppure l'edizione esce solo in quella
+const inLingua=(d,i)=>d.li?.[lingua1]?.has(i)||({jp:"JP","zh-CN":"ZH","zh-TW":"TW"})[lingua1]===d.esp[d.e[i]][3];
 
 const dove=c=>{const s=SLUG[Math.floor(c/PASSO)],i=c%PASSO;return{s,i,d:D[s],k:s+":"+D[s].id[i]}};
 const nomeEsp=e=>e[1]||(e[2]?`Serie ${e[2]}`:`Raccolta Cardmarket ${e[0]}`)+(!e[1]&&e[4]?` del ${e[4].slice(0,4)}`:"");
-const lingua={EN:"",JP:"giapponese",ALT:"altra edizione","?":"lingua da verificare","":""};
-const setDi=e=>nomeEsp(e)+(e[2]&&e[1]?` (${e[2]})`:"")+(lingua[e[3]]?`, ${lingua[e[3]]}`:"");
+const lingua={EN:"",JP:"giapponese",ALT:"altra edizione",ZH:"cinese semplificato",TW:"cinese tradizionale",ID:"indonesiana",TH:"thailandese",IDTH:"indonesiana e thailandese","?":"lingua da verificare","":""};
+const setDi=e=>nomeEsp(e)+(e[2]&&e[1]&&!e[1].endsWith(e[2])?` (${e[2]})`:"")+(lingua[e[3]]?`, ${lingua[e[3]]}`:"");
 
 function filtra(){
   const testo=nor($("cerca").value),dubbie=/\bda verificare\b/.test(testo),parole=testo.replace(/\bda verificare\b/," ").split(/\s+/).filter(Boolean),min=parseFloat($("min").value)||0,max=parseFloat($("max").value)||Infinity;

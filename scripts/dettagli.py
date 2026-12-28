@@ -10,10 +10,10 @@ import sys
 import time
 from collections import Counter, defaultdict
 
-from comune import CATALOGO, GIOCHI, scarica_json, scrivi
+from comune import ATTIVI, CATALOGO, scarica_json, scrivi
 
 API = "https://api.cardtrader.com/api/v2"
-GIOCHI_CT = {g["ct"]: slug for slug, g in GIOCHI.items() if g.get("ct")}
+GIOCHI_CT = {g["ct"]: slug for slug, g in ATTIVI.items() if g.get("ct")}
 
 
 def rarita(b):

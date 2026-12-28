@@ -40,6 +40,10 @@ GIOCHI = {
     "dragoborne": {"nome": "Dragoborne", "cm": 11, "tcg": [28]},
 }
 
+# Giochi mostrati sul sito e tenuti aggiornati. Per riaccenderne uno basta aggiungerlo qui e in ATTIVI di site/index.html:
+# catalogo e storico degli altri restano salvati
+ATTIVI = {g: GIOCHI[g] for g in ("pokemon", "yugioh", "onepiece", "dragonball", "magic", "lorcana", "riftbound")}
+
 RE_CODICE = re.compile(r"\(((?:[A-Z]{1,5}\d{0,3}-[A-Z]{0,3}\d{1,4}|\d{1,2}-\d{3})[a-z]?)\)")
 
 

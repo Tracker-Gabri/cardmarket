@@ -19,7 +19,7 @@ from datetime import date
 from pathlib import Path
 
 import rarita
-from comune import CATALOGO, GIOCHI, cardmarket, codice, norm, scarica, scrivi
+from comune import ATTIVI, CATALOGO, GIOCHI, cardmarket, codice, norm, scarica, scrivi
 
 # Giochi in cui il nome Cardmarket contiene il codice della carta: la rarità stampata dipende dal codice
 CON_CODICE = {"onepiece", "dragonball", "digimon", "gundam", "finalfantasy"}
@@ -236,7 +236,40 @@ def coda(num):
     return int(m[-1]) if m else None
 
 
-def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
+def edizioni_pokemon(per_esp, esp):
+    """Raccolte che nessuna fonte collega: codice stampato nelle versioni CardTrader (set cinesi, mazzi dei Mondiali)
+    e nomi verificati uno a uno (espansioni.json). Restituisce {espansione: "promo" | "mazzo" | "codici" | ""}."""
+    f = CATALOGO / "cardtrader" / "pokemon.json"
+    ct = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"ver": [], "carte": {}}
+    tipi = {}
+    for e, ps in per_esp.items():
+        conta = Counter()
+        for p in ps:
+            b = ct["carte"].get(str(p["idProduct"]))
+            conta.update(set(re.findall(r"(?<![\w.])(C(?:S|BB)[A-Z]*\d[\w.]*|WCD \d{4})(?![\w.])", ct["ver"][b[3]])) if b else ())
+        for codice_set, n in conta.most_common(1):
+            if n < len(ps) / 2:
+                continue
+            uscita = (esp.get(e) or [""] * 4)[3]
+            if codice_set.startswith("WCD"):
+                esp[e] = [f"World Championship Decks {codice_set[4:]}", codice_set, "EN", uscita]
+                tipi[e] = "mazzo"
+            else:
+                nome = (esp.get(e) or [""])[0]
+                esp[e] = [nome or f"Edizione cinese {codice_set}", codice_set, "ZH", uscita]
+    for e, (nome, sigla, lingua, tipo) in json.loads((CATALOGO / "espansioni.json").read_text(encoding="utf-8")).items():
+        if int(e) in per_esp:
+            vecchia = esp.get(int(e)) or [""] * 4
+            esp[int(e)] = [nome, sigla, lingua, vecchia[3]]
+            tipi[int(e)] = tipo
+    return tipi
+
+
+# Lingue in cui il prodotto TCGplayer (inglese o giapponese) non è la stessa carta
+ALTRE_LINGUE = {"ZH", "TW", "ID", "TH", "IDTH"}
+
+
+def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
     """Rarità, versione, numero e prodotto TCGplayer di ogni carta.
 
     {id: {"rar", "certa", "ver", "vercerta", "num", "tcg", "foto"}}. foto = prodotto TCGplayer con la stessa immagine.
@@ -278,7 +311,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
             c["foto"] = t["id"]
             straniero = gioco == "pokemon" and lingua in ("EN", "JP") and (t["cat"] == 85) != (lingua == "JP")
             # Una scheda CardTrader con più id unisce edizione inglese e giapponese: il prodotto TCGplayer è l'inglese
-            if not straniero and not (b and schede[b[0]] > 1 and lingua == "JP"):
+            if not straniero and lingua not in ALTRE_LINGUE and not (b and schede[b[0]] > 1 and lingua == "JP"):
                 c["tcg"] = t["id"]
             if not c["ver"] and not (d and "ver" in d):
                 c["ver"] = " · ".join(v for x in re.findall(r"\(([^)]*)\)", t["nome"])
@@ -424,6 +457,11 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
     nuove = {str(i): esiti[i][0] for i, c in sorted(dati.items()) if c.get("dedotta")}
     if nuove or prima:
         scrivi(f, {**tutte, gioco: nuove})
+    for i, e in esp_di.items() if gioco == "pokemon" else ():
+        if re.search(r"\bCode Card\b", nomi_cm[i]):
+            esiti[i], dati[i]["vercerta"], dati[i]["fissa"] = ["Codice online", True], True, None
+        elif not esiti[i][1] and not dati[i]["voti"] and tipi.get(e) in ("promo", "mazzo"):
+            esiti[i] = ["Promo" if tipi[e] == "promo" else rarita.FISSA, True]
     # {"id Cardmarket": ["rarità", "versione"]}, la versione si può omettere
     viste = json.loads((CATALOGO / "verificate.json").read_text(encoding="utf-8"))
     for i, c in dati.items():
@@ -526,6 +564,8 @@ def costruisci(gioco, cache):
             d = data_esp[e] if data_esp[e] > "1990" else ""
             esp[e] = ["", s, "", d]
 
+    tipi = edizioni_pokemon(per_esp, esp) if gioco == "pokemon" else {}
+
     # Numero e immagine dalle liste dei set. Con più versioni l'ordine degli id è solo un'ipotesi: va bene per la
     # foto, non per la rarità
     def abbina(e, gruppo):
@@ -550,7 +590,7 @@ def costruisci(gioco, cache):
             if fonte[e]:
                 abbina(e, fonte[e][0][1])
 
-    dati = risolvi(gioco, per_esp, esp, [nomi, immagini] if nomi is not immagini else [immagini], tcg, dex)
+    dati = risolvi(gioco, per_esp, esp, [nomi, immagini] if nomi is not immagini else [immagini], tcg, dex, tipi)
     for i, d in dati.items():
         c = carte.setdefault(i, ["", "", 0, ""])
         c[0], c[2] = d["num"] or c[0], d["foto"] or c[2]
@@ -614,7 +654,7 @@ def costruisci(gioco, cache):
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--cache", type=Path, default=Path(".cache"))
-    a.add_argument("giochi", nargs="*", default=list(GIOCHI))
+    a.add_argument("giochi", nargs="*", default=list(ATTIVI))
     a = a.parse_args()
-    for gioco in a.giochi or GIOCHI:
+    for gioco in a.giochi or ATTIVI:
         costruisci(gioco, a.cache)

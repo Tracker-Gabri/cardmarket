@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 import storico
-from comune import GIOCHI, scarica, scarica_json
+from comune import ATTIVI, GIOCHI, scarica, scarica_json
 
 CATEGORIE = {c: slug for slug, g in GIOCHI.items() for c in g["tcg"]}
 # Un prodotto può avere più finiture con prezzi molto diversi. Se ne segue sempre una sola: quella con più giorni
@@ -88,7 +88,7 @@ def sfoltisci(a):
 def aggiorna(cambio_usd):
     """Prezzi di oggi: una richiesta per set, circa 4.000 in tutto, una volta al giorno."""
     oggi = int(datetime.now(timezone.utc).strftime("%Y%m%d"))
-    for slug, g in GIOCHI.items():
+    for slug, g in ATTIVI.items():
         a = carica(slug)
         if not g["tcg"] or oggi in a["giorni"]:
             continue
@@ -162,4 +162,4 @@ def importa(cartella, giochi):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["importa"]:
-        importa(sys.argv[2], sys.argv[3:] or [g for g in GIOCHI if GIOCHI[g]["tcg"]])
+        importa(sys.argv[2], sys.argv[3:] or [g for g in ATTIVI if GIOCHI[g]["tcg"]])
