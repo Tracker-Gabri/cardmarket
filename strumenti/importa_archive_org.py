@@ -1,13 +1,33 @@
-import sys,json,glob,os
-sys.path.insert(0,sys.argv[1]+'/scripts')
-import storico,prezzi
-for slug,g in(('pokemon',6),('yugioh',3)):
-    a=storico.carica(slug); n=0
-    validi=set(a['ids'].tolist())
-    for f in sorted(glob.glob(f'{sys.argv[2]}/{g}_*.json')):
-        d=json.load(open(f,encoding='utf8')); L=[x for x in d['priceGuides'] if x['idProduct'] in validi]
-        giorno=int(d['createdAt'][:10].replace('-',''))
-        if giorno in a['giorni'].tolist(): continue
-        v=[prezzi.prezzi_cm(x) for x in L]
-        a=storico.aggiungi(a,giorno,[x['idProduct'] for x in L],{'l':[storico.cent(x[0]) for x in v],'t':[storico.cent(x[1]) for x in v]}); n+=1
-    a=storico.sfoltisci(a); storico.salva(slug,a); print(slug,n,'giorni aggiunti',len(a['giorni']),a['giorni'][:4],a['giorni'][-3:],os.path.getsize(storico.ARCHIVIO/f'{slug}.npz')//1024,'KB')
+"""Aggiunge all'archivio i vecchi listini Cardmarket scaricati con scarica_archive_org.py.
+
+Uso: python strumenti/importa_archive_org.py CARTELLA_PROGETTO CARTELLA_FILE
+I giorni già presenti si completano soltanto: si riempiono le serie che mancano, senza toccare le altre.
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
+import prezzi
+import storico
+
+for slug, g in (("pokemon", 6), ("yugioh", 3)):
+    a = storico.carica(slug)
+    validi, nuovi, completati = set(a["ids"].tolist()), 0, 0
+    for f in sorted(Path(sys.argv[2]).glob(f"{g}_*.json")):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        giorno = int(d["createdAt"][:10].replace("-", ""))
+        righe = [x for x in d["priceGuides"] if x["idProduct"] in validi]
+        v = [prezzi.prezzi_cm(x) for x in righe]
+        valori = {s: [storico.cent(x[n]) for x in v] for s, n in (("l", 0), ("t", 1), ("v", 4))}
+        giorni = a["giorni"].tolist()
+        if giorno in giorni:
+            valori = {s: x for s, x in valori.items() if not a[s][:, giorni.index(giorno)].any()}
+            completati += bool(valori)
+        else:
+            nuovi += 1
+        if valori:
+            a = storico.aggiungi(a, giorno, [x["idProduct"] for x in righe], valori)
+    a = storico.sfoltisci(a)
+    storico.salva(slug, a)
+    print(slug, nuovi, "giorni aggiunti,", completati, "completati,", len(a["giorni"]), "in tutto")

@@ -16,7 +16,7 @@ from statistics import median
 
 import storico
 import tcgplayer
-from comune import CATALOGO, GIOCHI, SITO, cardmarket, codice, pulisci, scarica, scarica_json, scrivi
+from comune import ATTIVI, CATALOGO, GIOCHI, SITO, cardmarket, codice, pulisci, scarica, scarica_json, scrivi
 
 STATO = CATALOGO.parent / "stato"  # prezzi CardTrader/eBay già raccolti, riusati tra un giro e l'altro
 MINUTI_CARDTRADER = float(os.environ.get("MINUTI_CARDTRADER") or 150)
@@ -45,7 +45,7 @@ ASIA = {"jp", "kr", "zh-CN", "zh-TW", "th", "id"}
 def lingue_giapponesi():
     """Id Cardmarket delle carte in edizione giapponese."""
     out = set()
-    for slug, conf in GIOCHI.items():
+    for slug, conf in ATTIVI.items():
         esp = json.loads((CATALOGO / f"{slug}.json").read_text(encoding="utf-8"))["esp"]
         out |= {p["idProduct"] for p in cardmarket("prodotti", conf["cm"])[0]
                 if (esp.get(str(p["idExpansion"])) or ["", "", ""])[2] == "JP"}
@@ -67,7 +67,7 @@ def cardtrader(token, cambio):
     h = {"Authorization": f"Bearer {token}"}
     p = STATO / "cardtrader.json"
     stato = carica(p, {"esp": {}, "prezzi": {}})
-    ids = {g["ct"] for g in GIOCHI.values() if g.get("ct")}
+    ids = {g["ct"] for g in ATTIVI.values() if g.get("ct")}
     stato.setdefault("nomi", {})
     stato.setdefault("lingue", {})
     stato.setdefault("set", {})
@@ -236,7 +236,7 @@ def gioco(slug, stato_ct, eb, candidati):
         if riga["tr"] >= 5 and not riga["v"]:
             candidati.append((i, " ".join(x for x in (re.sub(r"\s*\[.*?\]|//.*", "", nome), num) if x), riga["tr"]))
     archivio = storico.aggiungi(storico.carica(slug), int(creato[:10].replace("-", "")), col["id"], {
-        s: [storico.cent(v) for v in col[k]] for s, k in zip("tlce", ("tr", "low", "ct", "eb"))})
+        "v": [m[1] for m in medie], **{s: [storico.cent(v) for v in col[k]] for s, k in zip("tlce", ("tr", "low", "ct", "eb"))}})
     archivio = storico.sfoltisci(archivio)
     storico.salva(slug, archivio)
     storico.pubblica(slug, archivio, col["id"], medie, tcgplayer.carica(slug), usa, lingue)
@@ -263,7 +263,7 @@ def tutti():
     ct = carica(STATO / "cardtrader.json", {"prezzi": {}})
     eb = carica(STATO / "ebay.json", {})
     candidati = []
-    return {s: gioco(s, ct, eb, candidati) for s in GIOCHI}, candidati
+    return {s: gioco(s, ct, eb, candidati) for s in ATTIVI}, candidati
 
 
 def main():

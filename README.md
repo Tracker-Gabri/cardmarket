@@ -4,7 +4,7 @@ Pagina: https://tracker-gabri.github.io/cardmarket/
 
 Progetto personale, non affiliato a Cardmarket né agli altri siti e marchi citati.
 
-Pagina web con tutte le carte singole dei 23 giochi presenti su Cardmarket (circa 454.000 stampe: Pokémon, Yu-Gi-Oh!, One Piece, Dragon Ball, Magic, Lorcana, Riftbound, Digimon, Star Wars Unlimited, Gundam, Flesh and Blood e altri) e i prezzi a confronto. Si apre da qualsiasi telefono, tablet o PC.
+Pagina web con tutte le carte singole di Pokémon, Yu-Gi-Oh!, One Piece, Dragon Ball, Magic, Lorcana e Riftbound presenti su Cardmarket (circa 324.000 stampe) e i prezzi a confronto. Si apre da qualsiasi telefono, tablet o PC.
 
 ## Da dove arrivano i prezzi
 
@@ -26,6 +26,12 @@ Su GitHub: **Settings → Secrets and variables → Actions → New repository s
 - eBay: iscrizione gratuita su developer.ebay.com, poi chiavi "Production".
 
 Poi **Actions → Aggiorna prezzi → Run workflow**.
+
+## Giochi
+
+I giochi mostrati sono elencati in `ATTIVI` (`scripts/comune.py` e `site/index.html`). Altri 16 giochi Cardmarket sono già pronti ma spenti: per riaccenderli basta aggiungerli ai due elenchi.
+
+Le raccolte Pokémon che nessuna fonte collega (promo e mazzi cinesi, indonesiani, thailandesi...) hanno nome e lingua in `dati/catalogo/espansioni.json`, verificati con il codice stampato o il numero di carte.
 
 ## Lingue e foil
 
