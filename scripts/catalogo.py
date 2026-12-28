@@ -66,8 +66,13 @@ def gruppi_tcg(cache, categoria):
     return out
 
 
-def migliori(espansioni, gruppi, chiavi_di, date_esp):
-    """Per ogni espansione: (punteggio, gruppo) più simile per insieme di carte."""
+def migliori(espansioni, gruppi, chiavi_di, date_esp, codici=None):
+    """Per ogni espansione: (punteggio, gruppo) più simile per insieme di carte.
+
+    codici: {espansione: codici stampati noti con certezza}. Distinguono i set usciti uguali in inglese e in
+    giapponese, che per insieme di carte sono identici. Senza codici noti si preferisce il giapponese: CardTrader
+    e TCGplayer coprono quasi tutte le edizioni inglesi. A parità completa decide il nome, mai il caso.
+    """
     indice = defaultdict(set)
     chiavi = []
     for i, g in enumerate(gruppi):
@@ -80,7 +85,16 @@ def migliori(espansioni, gruppi, chiavi_di, date_esp):
         comuni = Counter(i for k in ks for i in indice.get(k, ()))
         voti = [(n / (len(ks) + len(chiavi[i]) - n), i) for i, n in comuni.items()]
         # A parità (ristampe con le stesse carte) vince il set uscito più vicino
-        voti.sort(key=lambda v: (-round(v[0], 2), giorni(date_esp[e], gruppi[v[1]]["data"])))
+        voti = [v for v in voti if v[0] >= SOGLIA]
+        noti = (codici or {}).get(e) or set()
+
+        def ordine(v):
+            g = gruppi[v[1]]
+            provato = bool(noti) and sum(c in g["codici"] for c in noti) > len(noti) / 2
+            return (not provato, -round(v[0], 2), giorni(date_esp[e], g["data"]),
+                    codici is not None and g["lingua"] != "JP", g["nome"], g["lingua"], g["id"])
+
+        voti.sort(key=ordine)
         out[e] = [(s, gruppi[i]) for s, i in voti[:4] if s >= SOGLIA]
     return out
 
@@ -205,6 +219,14 @@ def leggi_yugi(cache):
 
 
 # ---------------------------------------------------------------- costruzione
+
+def codici_noti(per_esp, tcg):
+    """Yu-Gi-Oh!: codici stampati ("DP2-EN015") delle carte che CardTrader collega a un prodotto TCGplayer."""
+    f = CATALOGO / "cardtrader" / "yugioh.json"
+    carte = json.loads(f.read_text(encoding="utf-8"))["carte"] if f.exists() else {}
+    num = {r["id"]: r["num"] for g in tcg for rs in g["carte"].values() for r in rs if r["num"]}
+    return {e: {num[c[4]] for p in ps if (c := carte.get(str(p["idProduct"]))) and c[4] in num} for e, ps in per_esp.items()}
+
 
 def coda(num):
     """Ultima cifra del numero di carta: "OP07-040a", "063/101" e "DB1-040" -> 40, 63, 40."""
@@ -448,7 +470,9 @@ def costruisci(gioco, cache):
                 esp[e] = [nome, sigla, "EN", uscita]
     if gioco == "yugioh":
         ja, sets = leggi_yugi(cache)
-        nomi = migliori(chiavi_esp, sets, chiavi_gruppo, data_esp)
+        for g in sets:
+            g["codici"] = {r["num"] for rs in g["carte"].values() for r in rs}
+        nomi = migliori(chiavi_esp, sets, chiavi_gruppo, data_esp, codici_noti(per_esp, tcg))
 
     # Nome dell'espansione
     usati = defaultdict(list)

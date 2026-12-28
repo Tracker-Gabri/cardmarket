@@ -5,7 +5,7 @@ on:
     - cron: "20 4 * * *" # ogni giorno, dopo l'uscita dei listini Cardmarket
   push:
     branches: [main]
-    paths: ["site/index.html", "scripts/**", ".github/workflows/aggiorna.yml"]
+    paths: ["site/index.html", "scripts/**", "dati/catalogo/**", ".github/workflows/aggiorna.yml"]
   workflow_dispatch:
     inputs:
       catalogo:
