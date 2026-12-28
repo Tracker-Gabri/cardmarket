@@ -99,8 +99,13 @@ def cardtrader(token, cambio):
                         valori.append((pr["cents"] / 100 / tasso, lingua(o)))
             # Si separano le lingue solo se sappiamo distinguere le due edizioni
             miste = len(cm) > 1 and 0 < sum(i in jp for i in cm) < len(cm)
+            # Flesh and Blood: su Cardmarket normale e foil sono prodotti diversi e CardTrader li unisce senza dire quale è quale
+            unite = len(cm) > 1 and e["game_id"] == GIOCHI["fab"]["ct"]
             for i in cm:
                 stato["set"][str(i)] = e["id"]
+                if unite:
+                    stato["prezzi"].pop(str(i), None)
+                    continue
                 miei = [(v, l) for v, l in valori if not miste or (l == "jp" if i in jp else l not in ASIA)]
                 minimi = {}
                 for v, l in miei:

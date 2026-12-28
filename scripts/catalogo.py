@@ -52,7 +52,7 @@ def gruppi_tcg(cache, categoria):
             if "Number" not in ext and "Rarity" not in ext:
                 continue  # buste, box e accessori
             num = ext.get("Number", "")
-            if categoria in (20, 63):  # Weiss Schwarz e Digimon: "BT3-071 R", la rarità segue il numero
+            if categoria in (17, 20, 63):  # Force of Will, Weiss Schwarz e Digimon: "BT3-071 R", la rarità segue il numero
                 num = num.split(" ")[0]
             if categoria == 24:  # Final Fantasy: "15-119C" ha la rarità in coda
                 num = re.sub(r"(\d)[A-Z]$", r"\1", num)
@@ -208,7 +208,9 @@ def leggi_yugi(cache):
 
 def coda(num):
     """Ultima cifra del numero di carta: "OP07-040a", "063/101" e "DB1-040" -> 40, 63, 40."""
-    m = re.findall(r"\d+", (num or "").split("/")[0])
+    num = num or ""
+    # "D-BT10/FFR12EN" e "UMA/W106-E014SP" hanno il numero dopo la barra, "063/101" prima
+    m = re.findall(r"\d+", num.split("/")[-1 if re.match(r"[A-Z][\w-]*/", num) and not re.match(r"[A-Z]+\d+/[A-Z]+\d+$", num) else 0])
     return int(m[-1]) if m else None
 
 
@@ -219,7 +221,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
     """
     f = CATALOGO / "cardtrader" / f"{gioco}.json"
     ct = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"rar": [], "ver": [], "carte": {}}
-    schede = Counter(x[0][0] for x in ct["carte"].values())
+    schede = Counter(x[0] for x in ct["carte"].values())
     prodotti = {r["id"]: r for g in tcg for rs in g["carte"].values() for r in rs}
     bandai = gioco in CON_CODICE
     if gioco not in ("pokemon", "yugioh", "onepiece", "dragonball"):
@@ -235,7 +237,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
     for p in tutti:
         i = p["idProduct"]
         lingua = esp[esp_di[i]][2]
-        b = (ct["carte"].get(str(i)) or [None])[0]
+        b = ct["carte"].get(str(i))
         d = dex.get(i)
         lettere = re.sub(r"\W", "", p["name"]).lower()
         c = dati[i] = {"rar": "", "certa": False, "ver": "", "vercerta": True, "num": "", "tcg": 0, "foto": 0, "voti": [], "fissa": None}
@@ -270,6 +272,8 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
             c["num"] = p["cod"] or (b and b[1].strip()) or (d and d["num"]) or (t and t["num"]) or ""
 
         voti = c["voti"]
+        if gioco == "digimon":
+            cr, scritte = "", []  # le rarità Digimon di CardTrader non corrispondono a quelle stampate
         diretti = [v for v in (rar(cr, i), *(rar(x, i) for x in scritte)) if v and v[1]]
         for v in dict.fromkeys(diretti):
             voti.append((v, 1 / len({x[1] for x in diretti})))
@@ -311,7 +315,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
                 per_codice[n][v] += 1
         for p in tutti:
             b = ct["carte"].get(str(p["idProduct"]))
-            v = b and rarita.nome(gioco, ct["rar"][b[0][2]])
+            v = b and gioco != "digimon" and rarita.nome(gioco, ct["rar"][b[2]])
             if p["cod"] and v and v[1] not in ("", "SP", "T", "G", "F") and v[2] == 1:
                 per_codice[p["cod"]][v] += 1
         for p in tutti:
@@ -351,7 +355,11 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
 
     def affidabile(e):
         ok, n = prove[e]
-        return ok >= 0.95 * n if n >= 5 else esp[e][2] in ("EN", "JP") and ok == n
+        if n >= 5:
+            return ok >= 0.95 * n
+        # Senza prove dirette serve un set quasi identico
+        somiglia = max((f[e][0][0] for f in fonti if f[e]), default=0)
+        return esp[e][2] in ("EN", "JP") and ok == n and (n > 0 or gioco in ("pokemon", "yugioh") or somiglia >= 0.8)
 
     if gioco == "yugioh":  # la lista ufficiale delle rarità di quel numero vota insieme alle altre fonti
         buone = {k: [v for v in poss if v] for k, (_, poss, _) in attese.items() if affidabile(k[0]) and all(poss)}
@@ -383,12 +391,14 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
         if gioco == "magic" and (m := re.search(r"^(Art Series):|\b(Token|Emblem)\b", nomi_cm[i])):
             c["rar"], c["certa"] = m[1] or m[2], True
         b = ct["carte"].get(str(i))
-        tipo = ct["rar"][b[0][2]] if b else ""
+        tipo = ct["rar"][b[2]] if b else ""
         if str(i) in viste:  # controllata a mano su Cardmarket
             c["rar"], c["ver"], c["certa"], c["vercerta"] = *(viste[str(i)] + [c["ver"]])[:2], True, True
             continue
-        if not c["ver"] and tipo in ("Promo", "Alternate Art") and c["rar"] != "Promo":
-            c["ver"] = tipo
+        tipo = {"AA": "Alternate Art", "P": "Promo"}.get(tipo, tipo)
+        if tipo in ("Promo", "Alternate Art", "SP", "LK", "Oversized") and c["rar"] != tipo and (
+                not c["ver"] and not (gioco == "digimon" and tipo == "Promo") or tipo in ("SP", "LK")):
+            c["ver"] = " · ".join(x for x in (tipo, c["ver"]) if x)
         if c["rar"] == rarita.SENZA and c["fissa"]:
             c["rar"] = rarita.FISSA
     return dati
