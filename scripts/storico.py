@@ -3,7 +3,9 @@
 Archivio (ramo "storico" del repository, cartella dati/storico): per ogni gioco un file .npz con
   ids     id Cardmarket delle carte
   giorni  date come numero AAAAMMGG
-  t l c e tendenza e minimo Cardmarket, CardTrader, eBay: centesimi [carta, giorno], 0 = nessun prezzo
+  t l v   Cardmarket: tendenza, offerta più bassa, prezzo medio delle vendite dell'ultimo giorno
+  c e     CardTrader, eBay
+          tutti in centesimi [carta, giorno], 0 = nessun prezzo
 Si tiene un valore al giorno per gli ultimi 90 giorni, poi uno a settimana.
 
 I prezzi TCGplayer hanno un archivio a parte (tcgplayer.py), perché seguono i prodotti TCGplayer.
@@ -17,7 +19,7 @@ import numpy as np
 from comune import RADICE, SITO, scrivi
 
 ARCHIVIO = RADICE / "dati" / "storico"
-SERIE = "tlce"
+SERIE = "tlvce"
 BLOCCO = 200
 
 
@@ -31,7 +33,10 @@ def carica(slug):
         return {"ids": np.zeros(0, np.int64), "giorni": np.zeros(0, np.int64),
                 **{s: np.zeros((0, 0), np.int32) for s in SERIE}}
     with np.load(p) as f:
-        return {k: f[k] for k in f.files}
+        a = {k: f[k] for k in f.files}
+    for s in SERIE:  # serie aggiunta dopo la creazione dell'archivio
+        a.setdefault(s, np.zeros((len(a["ids"]), len(a["giorni"])), np.int32))
+    return a
 
 
 def aggiungi(a, giorno, ids, valori):

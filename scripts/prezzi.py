@@ -236,7 +236,7 @@ def gioco(slug, stato_ct, eb, candidati):
         if riga["tr"] >= 5 and not riga["v"]:
             candidati.append((i, " ".join(x for x in (re.sub(r"\s*\[.*?\]|//.*", "", nome), num) if x), riga["tr"]))
     archivio = storico.aggiungi(storico.carica(slug), int(creato[:10].replace("-", "")), col["id"], {
-        s: [storico.cent(v) for v in col[k]] for s, k in zip("tlce", ("tr", "low", "ct", "eb"))})
+        "v": [m[1] for m in medie], **{s: [storico.cent(v) for v in col[k]] for s, k in zip("tlce", ("tr", "low", "ct", "eb"))}})
     archivio = storico.sfoltisci(archivio)
     storico.salva(slug, archivio)
     storico.pubblica(slug, archivio, col["id"], medie, tcgplayer.carica(slug), usa, lingue)

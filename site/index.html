@@ -8,9 +8,9 @@
 <title>Listino Carte</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='7' width='16' height='22' rx='2.5' fill='%2393a4b5' transform='rotate(-10 12 18)'/%3E%3Crect x='11' y='4' width='16' height='22' rx='2.5' fill='%231f45c9'/%3E%3C/svg%3E">
 <style>
-:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;--dubbio:#8a5200;--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;--g5:#ee7fac;
+:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;--dubbio:#8a5200;--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;--g5:#ee7fac;--g6:#7a55e0;
 --col:minmax(0,1fr) repeat(4,132px) 44px}
-@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90;--dubbio:#f0b95a;--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#e24d8b}}
+@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90;--dubbio:#f0b95a;--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#e24d8b;--g6:#a08bff}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
@@ -276,7 +276,7 @@ let yenStoria=leggi("yenStoria",{}),graf=null,periodo=90;
 const GIORNO=864e5,utc=g=>Date.UTC(g/1e4|0,(g/100|0)%100-1,g%100),oggiN=()=>{const d=new Date;return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
 const dataBreve=(t,anno)=>new Date(t).toLocaleDateString("it-IT",{day:"numeric",month:"short",...(anno&&{year:"numeric"}),timeZone:"UTC"});
 function segnaYen(k,v){const t=oggiN(),l=(yenStoria[k]||[]).filter(p=>p[0]!==t);if(v>0)l.push([t,v]);if(l.length)yenStoria[k]=l;else delete yenStoria[k];salva("yenStoria",yenStoria)}
-const SERIE=[{id:"t",b:"Cardmarket",n:"Cardmarket, tendenza",c:"--g1"},{id:"l",b:"Cardmarket minimo",n:"Cardmarket, offerta più bassa",c:"--g1",tratto:"2 5"},{id:"c",b:"CardTrader",n:"CardTrader, offerta più bassa",c:"--g2"},{id:"e",b:"eBay",n:"eBay, mediana annunci",c:"--g3"},{id:"y",b:"Mercari JP",n:"Mercari JP, inseriti da te",c:"--g4"},{id:"u",b:"TCGplayer (USA)",n:"TCGplayer (USA), prezzo di mercato",c:"--g5"}];
+const SERIE=[{id:"t",b:"Cardmarket",n:"Cardmarket, tendenza",c:"--g1"},{id:"v",b:"Cardmarket venduto",n:"Cardmarket, prezzo medio di vendita",c:"--g6"},{id:"l",b:"Cardmarket minimo",n:"Cardmarket, offerta più bassa",c:"--g1",tratto:"2 5"},{id:"c",b:"CardTrader",n:"CardTrader, offerta più bassa",c:"--g2"},{id:"e",b:"eBay",n:"eBay, mediana annunci",c:"--g3"},{id:"y",b:"Mercari JP",n:"Mercari JP, inseriti da te",c:"--g4"},{id:"u",b:"TCGplayer (USA)",n:"TCGplayer (USA), prezzo di mercato",c:"--g5"}];
 // Linee accese dall'utente, uguali per tutte le carte. null = non ha ancora scelto
 let accese=leggi("linee",null);
 function visibili(tutti){
@@ -292,7 +292,7 @@ async function andamento(o){
   try{
     const b=info.blocco,r=await fetch(`dati/storico/${o.s}/${Math.floor(o.i/b)}.json?v=${encodeURIComponent(info.generato)}`);if(!r.ok)throw 0;
     const f=await r.json(),j=o.i%b,g=f.g.map(utc),gu=f.gu.map(utc),punti={};
-    for(const s of "tlceu"){let p=0;const testo=f[s]?.[j],m=testo?.match(/^(\d+);(.*)$/),da=m?+m[1]:0,G=s==="u"?gu:g;punti[s]=testo?(m?m[2]:testo).split(",").map((x,n)=>[G[n+da],(p=x===""?p:+x)/100]).filter(x=>x[1]>0):[]}
+    for(const s of "tlvceu"){let p=0;const testo=f[s]?.[j],m=testo?.match(/^(\d+);(.*)$/),da=m?+m[1]:0,G=s==="u"?gu:g;punti[s]=testo?(m?m[2]:testo).split(",").map((x,n)=>[G[n+da],(p=x===""?p:+x)/100]).filter(x=>x[1]>0):[]}
     if($("andamento")?.dataset.k!==mio)return;
     linguePerCarta(o,f.li?.[j]);
     graf={k:mio,inglese:o.d.esp[o.d.e[o.i]][3]==="?",punti,inizio:g[0],medie:[["Media 30 giorni",o.d.a30[o.i]],["Media 7 giorni",f.m[j][0]/100],["Ultimo giorno",f.m[j][1]/100],["Tendenza oggi",o.d.tr[o.i]]].filter(x=>x[1]>0)};
@@ -333,7 +333,7 @@ function disegna(){
 }
 function nota(serie,tutti){
   const manca=["CardTrader","eBay"].filter((n,i)=>!tutti.some(s=>s.id==="ce"[i]));
-  return`${serie.some(s=>s.id==="u")?"TCGplayer è il mercato americano, convertito in euro: utile per la tendenza, i prezzi europei possono essere diversi. "+(graf.inglese?"Si riferisce all'edizione inglese. ":""):""}Spedizione esclusa. La linea unisce le date disponibili: nei tratti dritti e lunghi mancano i prezzi intermedi.`+(manca.length?` ${manca.join(" ed ")}: ancora nessun prezzo per questa carta.`:"");
+  return`${serie.some(s=>s.id==="u")?"TCGplayer è il mercato americano, convertito in euro: utile per la tendenza, i prezzi europei possono essere diversi. "+(graf.inglese?"Si riferisce all'edizione inglese. ":""):""}${serie.some(s=>s.id==="v")?"Il prezzo medio di vendita è la media delle vendite dell'ultimo giorno su Cardmarket. ":""}Spedizione esclusa. La linea unisce le date disponibili: nei tratti dritti e lunghi mancano i prezzi intermedi.`+(manca.length?` ${manca.join(" ed ")}: ancora nessun prezzo per questa carta.`:"");
 }
 function tabella(serie){
   const date=[...new Set(serie.flatMap(s=>s.p.map(p=>p[0])))].sort((a,b)=>b-a),m=serie.map(s=>new Map(s.p));
@@ -354,7 +354,7 @@ function linee(tela,serie){
   const mostra=i=>{pos=Math.max(0,Math.min(date.length-1,i));const t=date[pos],x=X(t);
     mira.setAttribute("x1",x);mira.setAttribute("x2",x);mira.setAttribute("visibility","visible");
     segni.innerHTML=serie.map((s,j)=>m[j].has(t)?`<circle cx="${x}" cy="${Y(m[j].get(t))}" r="4" fill="var(${s.c})" stroke="var(--carta)" stroke-width="2"/>`:"").join("");
-    let_.innerHTML=`<span>${dataBreve(t,1)}</span>`+serie.map((s,j)=>m[j].has(t)?`<span>${chiave(s)}<b style="color:var(--testo)">${euro(m[j].get(t))}</b> ${s.n.split(",")[0]}${s.id==="l"?" min.":""}</span>`:"").join("");
+    let_.innerHTML=`<span>${dataBreve(t,1)}</span>`+serie.map((s,j)=>m[j].has(t)?`<span>${chiave(s)}<b style="color:var(--testo)">${euro(m[j].get(t))}</b> ${s.n.split(",")[0]}${s.id==="l"?" min.":s.id==="v"?" venduto":""}</span>`:"").join("");
     let_.hidden=false;const w=let_.offsetWidth;let_.style.left=Math.max(0,Math.min(W-w,x>W/2?x-w-12:x+12))+"px"};
   const via=()=>{let_.hidden=true;mira.setAttribute("visibility","hidden");segni.innerHTML=""};
   const cerca=e=>{const x=e.clientX-tela.getBoundingClientRect().left;let b=0;date.forEach((t,i)=>{if(Math.abs(X(t)-x)<Math.abs(X(date[b])-x))b=i});mostra(b)};
