@@ -1,4 +1,4 @@
-"""Rarità, versione, numero e foto esatti di ogni carta, da CardTrader (serve CARDTRADER_TOKEN).
+"""Rarità, versione, numero, prodotto TCGplayer e foto esatti di ogni carta, da CardTrader (serve CARDTRADER_TOKEN).
 
 CardTrader collega ogni sua scheda all'id Cardmarket, quindi distingue anche le versioni che nel listino
 Cardmarket hanno lo stesso nome (V.1, V.2...). Risultato: dati/catalogo/cardtrader.json
@@ -64,7 +64,9 @@ def main(prova):
                     b["id"], numero(b),
                     tabelle["rar"].setdefault(rarita(b), len(tabelle["rar"])),
                     tabelle["ver"].setdefault(b.get("version") or "", len(tabelle["ver"])),
-                    b.get("image_url") or ""])
+                    b.get("tcg_player_id") or 0,
+                    # Con l'id TCGplayer la foto esatta c'è già: si salva solo il nome delle altre
+                    "" if b.get("tcg_player_id") else (b.get("image_url") or "").rsplit("/preview_", 1)[-1]])
         if n % 200 == 0:
             print(f"{n}/{len(esp)}", flush=True)
         time.sleep(0.12)
