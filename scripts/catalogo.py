@@ -269,6 +269,106 @@ def edizioni_pokemon(per_esp, esp):
 ALTRE_LINGUE = {"ZH", "TW", "ID", "TH", "IDTH"}
 
 
+def senza_simbolo(per_esp, esp, dati):
+    """Set giapponesi e simili stampati senza simbolo di rarità (High Class Pack, Start Deck...).
+
+    Lì CardTrader e TCGplayer scrivono spesso "Common" o la rarità della ristampa. Si riconoscono perché per la
+    maggior parte delle carte almeno una fonte dice esplicitamente "nessuna rarità". Fanno eccezione le carte
+    numerate oltre il totale del set, che la rarità ce l'hanno. Si toccano solo le carte su cui le fonti litigano.
+    """
+    for e, ps in per_esp.items():
+        if esp[e][2] in ("EN", ""):
+            continue
+        totali = Counter(int(m[2]) for p in ps if (m := re.search(r"(\d+)/(\d+)\b", dati[p["idProduct"]]["num"])))
+        totale = totali.most_common(1)[0][0] if totali else 0
+        dentro = [c for p in ps if (c := dati[p["idProduct"]])["voti"] and c["voti"][0][1] != 9 and 0 < (coda(c["num"]) or 0) <= totale]
+        nessuna = [c for c in dentro if any(v[1] == "N" for v, _ in c["voti"])]
+        if len(dentro) >= 20 and len(nessuna) >= 0.6 * len(dentro):
+            for c in nessuna:
+                if rarita.vota(c["voti"])[1]:
+                    continue
+                c["voti"] = [(v, 9) for v, _ in c["voti"] if v[1] == "N"][:1]
+            for p in ps:
+                c = dati[p["idProduct"]]
+                if (coda(c["num"]) or 0) > totale and not rarita.vota(c["voti"])[1] and any(v[2] >= 3 for v, _ in c["voti"]):
+                    c["voti"] = [(v, p_) for v, p_ in c["voti"] if v[2] >= 3]
+
+
+def raccolte_uniformi(per_esp, ct, esiti, dati):
+    """Raccolte in cui CardTrader dà a tutte le carte la stessa categoria, Promo o Fixed: vale anche per le poche
+    che non ha. Prime versioni e successive si contano a parte (almeno 10 carte, 90% uguali). Provata togliendo una
+    carta alla volta: giusta in 16.707 casi su 16.817."""
+    for ps in per_esp.values():
+        visti, prime, altre = set(), [], []
+        for p in sorted(ps, key=lambda p: p["idProduct"]):
+            (altre if p["name"] in visti else prime).append(p["idProduct"])
+            visti.add(p["name"])
+        for ids in (prime, altre):
+            tipi = Counter({"Promo": "Promo", "Oversized": "Promo", "Fixed": rarita.FISSA}.get(ct["rar"][ct["carte"][str(i)][2]])
+                           for i in ids if str(i) in ct["carte"])
+            if tipi.total() >= 10:
+                tipo, n = tipi.most_common(1)[0]
+                if tipo and n >= 0.9 * tipi.total():
+                    for i in ids:
+                        if not esiti[i][1] and not dati[i]["voti"]:
+                            esiti[i] = [tipo, True]
+
+
+# Stessa uscita in lingue diverse: vale la rarità su cui le edizioni note concordano
+GEMELLE = {6604: (6602, 6603)}
+
+
+def ristampe_pokemon(per_esp, esp, dati, esiti, tipi):
+    """Completa le carte senza una prova propria partendo da quelle che ce l'hanno.
+
+    1. Versioni aggiunte più tardi a un set inglese (timbri, buste, mazzi): ristampano la carta base, con lo stesso
+       numero e lo stesso simbolo. Giusto in 630 casi su 641. La versione resta da verificare.
+    2. Edizioni asiatiche: se la stessa carta (nome e attacchi) ha una sola rarità base sia nei set giapponesi sia in
+       quelli inglesi, è molto probabilmente quella: giusto in 2.879 casi su 2.947 sulle edizioni cinesi note.
+       È una deduzione e viene segnata come tale.
+    """
+    diretta = {i for i, c in dati.items() if c["voti"] and esiti[i][1]}
+    base = {"JP": defaultdict(dict), "EN": defaultdict(dict), "ZH": defaultdict(dict)}
+    for e, ps in per_esp.items():
+        if esp[e][2] in base and "Promo" not in esp[e][0]:
+            for p in sorted(ps, key=lambda p: p["idProduct"]):
+                v = rarita.nome("pokemon", esiti[p["idProduct"]][0])
+                if p["idProduct"] in diretta and v and v[1] in ("C", "U", "R"):
+                    base[esp[e][2]][p["name"]].setdefault(e, v)
+    def per_nome(ps):
+        g = defaultdict(list)
+        for p in sorted(ps, key=lambda p: p["idProduct"]):
+            g[p["name"]].append(p)
+        return g
+
+    for e, note in GEMELLE.items():
+        altre = [per_nome(per_esp.get(x, ())) for x in note]
+        for nome, vs in per_nome(per_esp.get(e, ())).items():
+            for n, p in enumerate(vs):
+                r = {esiti[a[nome][n]["idProduct"]][0] if len(a[nome]) == len(vs) and esiti[a[nome][n]["idProduct"]][1] else "" for a in altre}
+                if len(r) == 1 and "" not in r and not esiti[p["idProduct"]][1]:
+                    esiti[p["idProduct"]] = [r.pop(), True]
+                    dati[p["idProduct"]]["dedotta"] = True
+    for e, ps in per_esp.items():
+        gruppi = per_nome(ps)
+        for nome, vs in gruppi.items():
+            prima = vs[0]["idProduct"]
+            if esp[e][2] == "EN" and tipi.get(e) != "promo" and prima in diretta and esiti[prima][0] != "Promo":
+                for p in vs[1:]:
+                    i = p["idProduct"]
+                    if not esiti[i][1] and not dati[i]["voti"] and giorni(p["dateAdded"][:10], vs[0]["dateAdded"][:10]) > 90:
+                        esiti[i], dati[i]["num"] = [esiti[prima][0], True], dati[prima]["num"]
+                        dati[i]["ristampa"] = True
+            elif esp[e][2] not in ("EN", "JP") and not esiti[prima][1] and not dati[prima]["voti"]:
+                jp, en, zh = (list(base[l][nome].values()) if nome in base[l] else [] for l in ("JP", "EN", "ZH"))
+                note_ = jp + en or zh
+                # Le carte GX, V, ex... hanno sempre una rarità alta: lì basta una fonte (40 casi su 40)
+                speciale = re.search(r"\b(GX|V|VMAX|VSTAR|EX|ex)$", nome.split(" [")[0])
+                if note_ and len({v[1] for v in jp + en + zh}) == 1 and (jp and (en or zh) or speciale and note_[0][1] == "R"):
+                    esiti[prima] = [Counter(v[0] for v in note_).most_common(1)[0][0], True]
+                    dati[prima]["dedotta"] = True
+
+
 def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
     """Rarità, versione, numero e prodotto TCGplayer di ogni carta.
 
@@ -338,7 +438,9 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
             if speciale:  # Promo e Oversized indicano da dove viene la carta: prevalgono sulla rarità originale
                 c["voti"] = [(speciale, 9)]
                 continue
-            if b and cr == "Fixed":
+            if b and cr == "Fixed" and any(v[1] != "N" for v in diretti):
+                voti[:] = [(v, 1) for v in dict.fromkeys(diretti) if v[1] != "N"]  # "Fixed" è generico, la versione no
+            elif b and cr == "Fixed":
                 voti[:] = [(v, 0.5 if v[1] == "N" else p_) for v, p_ in voti]
                 c["fissa"] = lingua != "JP" and not (dal_dex and dal_dex[1] == "N") and not (dal_tcg and dal_tcg[1] == "N")
             for v, asia in ((dal_tcg, t and t["cat"] == 85), (dal_dex, False)):
@@ -382,6 +484,8 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
                 if n >= 0.75 * sum(voti.values()):
                     c["voti"].append((v, 1))
 
+    if gioco == "pokemon":
+        senza_simbolo(per_esp, esp, dati)
     esiti = {i: list(rarita.vota(c["voti"])) for i, c in dati.items()}
 
     # Candidate dalle liste dei set, per nome o codice: valgono solo se l'espansione è riconosciuta bene,
@@ -454,7 +558,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
         for i in ids:
             if len(ids) > 1 and uguali[esiti[i][0], dati[i]["ver"], coda(dati[i]["num"])] > 1:
                 dati[i]["vercerta"] = False
-    nuove = {str(i): esiti[i][0] for i, c in sorted(dati.items()) if c.get("dedotta")}
+    nuove = {str(i): esiti[i][0] for i, c in sorted(dati.items()) if c.get("dedotta") and gioco != "pokemon"}
     if nuove or prima:
         scrivi(f, {**tutte, gioco: nuove})
     for i, e in esp_di.items() if gioco == "pokemon" else ():
@@ -462,6 +566,14 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
             esiti[i], dati[i]["vercerta"], dati[i]["fissa"] = ["Codice online", True], True, None
         elif not esiti[i][1] and not dati[i]["voti"] and tipi.get(e) in ("promo", "mazzo"):
             esiti[i] = ["Promo" if tipi[e] == "promo" else rarita.FISSA, True]
+        elif not esiti[i][1] and not dati[i]["voti"] and re.search(r"\bPromos?$|Promotional [Cc]ards$", esp[e][0]):
+            esiti[i] = ["Promo", True]
+    if gioco == "pokemon":
+        raccolte_uniformi(per_esp, ct, esiti, dati)
+        ristampe_pokemon(per_esp, esp, dati, esiti, tipi)
+        for c in dati.values():
+            if c.get("ristampa") and not c["ver"]:
+                c["vercerta"] = False
     # {"id Cardmarket": ["rarità", "versione"]}, la versione si può omettere
     viste = json.loads((CATALOGO / "verificate.json").read_text(encoding="utf-8"))
     for i, c in dati.items():
@@ -565,6 +677,9 @@ def costruisci(gioco, cache):
             esp[e] = ["", s, "", d]
 
     tipi = edizioni_pokemon(per_esp, esp) if gioco == "pokemon" else {}
+    for e in tipi:
+        if not esp[e][0]:  # raccolta che somiglia a un set noto ma non lo è: niente numeri e foto presi da lì
+            nomi[e] = immagini[e] = []
 
     # Numero e immagine dalle liste dei set. Con più versioni l'ordine degli id è solo un'ipotesi: va bene per la
     # foto, non per la rarità
