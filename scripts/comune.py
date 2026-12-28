@@ -5,6 +5,7 @@ import re
 import time
 import unicodedata
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 
 RADICE = Path(__file__).resolve().parent.parent
@@ -43,6 +44,7 @@ def scarica_json(url, **k):
     return json.loads(scarica(url, **k))
 
 
+@lru_cache(maxsize=None)  # i listini cambiano una volta al giorno
 def cardmarket(tipo, gioco):
     nome = {"prodotti": f"productList/products_singles_{gioco}", "prezzi": f"priceGuide/price_guide_{gioco}"}[tipo]
     chiave = {"prodotti": "products", "prezzi": "priceGuides"}[tipo]

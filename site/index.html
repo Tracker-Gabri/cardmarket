@@ -8,9 +8,9 @@
 <title>Listino Carte</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='7' width='16' height='22' rx='2.5' fill='%2393a4b5' transform='rotate(-10 12 18)'/%3E%3Crect x='11' y='4' width='16' height='22' rx='2.5' fill='%231f45c9'/%3E%3C/svg%3E">
 <style>
-:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;--g5:#ee7fac;
+:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;--dubbio:#8a5200;--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;--g5:#ee7fac;
 --col:minmax(0,1fr) repeat(4,132px) 44px}
-@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90;--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#e24d8b}}
+@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90;--dubbio:#f0b95a;--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#e24d8b}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
@@ -44,6 +44,7 @@ h1{font-size:26px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.02em
 .nome{display:block;font-weight:650;overflow-wrap:anywhere}
 .nome small{font-weight:400;color:var(--tenue);font-size:13px}
 .set{display:block;color:var(--tenue);font-size:13px;overflow-wrap:anywhere}
+.ver{color:var(--testo);font-weight:600}.dubbio{color:var(--dubbio);font-weight:600}
 .p{display:block;text-align:right;text-decoration:none;color:var(--testo);border-radius:6px;padding:6px 8px;margin-right:-8px;font-variant-numeric:tabular-nums;min-width:0}
 .p:hover{background:var(--fondo)}
 .p b{display:block;font-size:16px;font-weight:650;white-space:nowrap}
@@ -106,7 +107,7 @@ dialog::backdrop{background:rgb(8 14 20/.6)}
 <div id="barra"><div class="largo">
  <div id="giochi" role="group" aria-label="Gioco"></div>
  <div id="filtri">
-  <input id="cerca" type="search" placeholder="Nome, codice o espansione" aria-label="Cerca una carta" autocomplete="off">
+  <input id="cerca" type="search" placeholder="Nome, codice, espansione, rarità o versione" aria-label="Cerca una carta" autocomplete="off">
   <select id="esp" aria-label="Espansione"><option value="">Tutte le espansioni</option></select>
   <span class="prezzi-min"><input id="min" type="number" min="0" step="any" inputmode="decimal" placeholder="Da €" aria-label="Prezzo minimo in euro"><input id="max" type="number" min="0" step="any" inputmode="decimal" placeholder="A €" aria-label="Prezzo massimo in euro"></span>
   <select id="ordine" aria-label="Ordina per"><option value="caro">Valore più alto</option><option value="basso">Valore più basso</option><option value="nome">Nome A–Z</option><option value="nuove">Ultime inserite</option></select>
@@ -122,7 +123,7 @@ dialog::backdrop{background:rgb(8 14 20/.6)}
 <footer class="largo">
  <p><button class="azione" id="porta" type="button">Copia preferite su un altro dispositivo</button></p>
  <p>L'ordine per valore usa la tendenza di vendita Cardmarket; le carte con soli annunci e nessuna vendita recente sono in fondo. In verde il prezzo più basso tra quelli disponibili. Cardmarket: offerta più bassa in qualsiasi lingua e condizione, con la tendenza sotto. CardTrader: offerta più bassa. eBay: valore mediano degli annunci Compralo Subito, non delle vendite. Mercari: prezzo in yen che inserisci tu, convertito al cambio BCE. Spedizione, dogana e commissioni sono escluse.</p>
- <p>Dati: listini pubblici Cardmarket, <a href="https://tcgdex.dev">TCGdex</a>, <a href="https://tcgcsv.com">TCGCSV</a>, <a href="https://github.com/DawnbrandBots/yaml-yugi">YAML Yugi</a>, <a href="https://pokeapi.co">PokéAPI</a>. Alcuni nomi di espansione, lingue e immagini sono abbinati in automatico e possono essere imprecisi. Sito non affiliato ai marchi citati.</p>
+ <p>Dati: listini pubblici Cardmarket, <a href="https://tcgdex.dev">TCGdex</a>, <a href="https://tcgcsv.com">TCGCSV</a>, <a href="https://github.com/DawnbrandBots/yaml-yugi">YAML Yugi</a>, <a href="https://pokeapi.co">PokéAPI</a>. Rarità e versioni vengono da CardTrader, TCGplayer, TCGdex e YAML Yugi messi a confronto: dove le fonti non concordano, o nessuna indica quella precisa carta, trovi "da verificare". Alcuni nomi di espansione, lingue e immagini sono abbinati in automatico e possono essere imprecisi. Sito non affiliato ai marchi citati.</p>
 </footer>
 <dialog id="scheda" aria-labelledby="titolo"></dialog>
 <div id="avviso" role="status" hidden></div>
@@ -148,6 +149,7 @@ function carica(s){return attese[s]??=fetch(`dati/${s}.json?v=${encodeURICompone
   let id=0;d.id=d.id.map(x=>id+=x);
   d.kn=d.nomi.map((n,i)=>nor(n+" "+d.ja[i]));
   d.ke=d.esp.map(e=>nor(e[1]+" "+e[2]));
+  d.kr=d.rar.map((r,i)=>nor(r));d.kv=d.vers.map(nor);
   // Valore di mercato: tendenza o media delle vendite. Un annuncio mai venduto non conta come valore
   d.val=d.tr.map((t,i)=>t||d.a30[i]);
   return D[s]=d}).catch(e=>{delete attese[s];throw e})}
@@ -163,13 +165,13 @@ function filtra(){
   SLUG.forEach((s,g)=>{
     const d=D[s];if(!d||(gioco!=="tutti"&&gioco!==s)||(eg&&eg!==s))return;
     const e0=ei===undefined?-1:+ei;
-    const inN=parole.map(p=>d.kn.map(n=>n.includes(p))),inE=parole.map(p=>d.ke.map(n=>n.includes(p)));
+    const inN=parole.map(p=>d.kn.map(n=>n.includes(p))),inE=parole.map(p=>d.ke.map(n=>n.includes(p))),inR=parole.map(p=>d.kr.map(n=>n.includes(p))),inV=parole.map(p=>d.kv.map(n=>n.includes(p)));
     for(let i=0;i<d.id.length;i++){
       if(e0>=0&&d.e[i]!==e0)continue;
       const v=d.val[i]||d.low[i];if(v<min||v>max||(max<Infinity&&!v))continue;
       if(soloPref&&!pref.has(s+":"+d.id[i]))continue;
       let ok=true;
-      for(let p=0;ok&&p<parole.length;p++)ok=inN[p][d.n[i]]||inE[p][d.e[i]]||d.num[i].toLowerCase().includes(parole[p]);
+      for(let p=0;ok&&p<parole.length;p++)ok=inN[p][d.n[i]]||inE[p][d.e[i]]||inR[p][d.r[i]]||inV[p][d.ver[i]]||d.num[i].toLowerCase().includes(parole[p]);
       if(ok)out.push(g*PASSO+i);
     }});
   const v=c=>D[SLUG[Math.floor(c/PASSO)]].val[c%PASSO];
@@ -209,9 +211,17 @@ function ricerche({s,i,d}){
 const immagine=(d,i,g)=>d.img[i]?`<img loading="lazy" decoding="async" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/${Math.abs(d.img[i])}_${g}.jpg">`:"senza foto";
 function titolo(d,i){const[,a,b]=d.nomi[d.n[i]].match(/^(.*?)(?:\s*\[(.*)\])?$/)||[0,d.nomi[d.n[i]],""];return esc(a||d.nomi[d.n[i]])+(d.v[i]?` <small>V.${d.v[i]}</small>`:"")+(b?` <small>${esc(b)}</small>`:"")}
 
+// Numero, rarità e versione. d.q: 1 = rarità in dubbio (più possibilità separate da |), 2 = versione in dubbio
+function dettagli(d,i,prima){
+  const q=d.q[i],r=d.rar[d.r[i]],v=d.vers[d.ver[i]],x=[prima,d.num[i]].filter(Boolean).map(esc),dubbio=t=>`<span class="dubbio">${t}</span>`;
+  if(q&1)x.push(r?esc(r.replace(/\|(?=[^|]*$)/," o ").replace(/\|/g,", ")):"",dubbio(r?"da verificare":"rarità da verificare"));else x.push(esc(r));
+  if(v)x.push(`<span class="ver">${esc(v)}</span>`);
+  if(q&2&&!(q&1))x.push(dubbio("versione da verificare"));
+  return x.filter(Boolean).join(" · ");
+}
 function riga(c){
   const o=dove(c),{d,i,k}=o,e=d.esp[d.e[i]],si=pref.has(k);
-  return `<li class="riga"><button class="chi" type="button" data-c="${c}"><span class="foto">${immagine(d,i,"200w")}</span><span class="dati"><span class="nome">${titolo(d,i)}</span><span class="set">${esc([d.num[i],d.rar[d.r[i]]].filter(Boolean).join(" · "))}</span><span class="set">${esc((gioco==="tutti"?G[o.s].n+" · ":"")+setDi(e))}</span></span></button>`+
+  return `<li class="riga"><button class="chi" type="button" data-c="${c}"><span class="foto">${immagine(d,i,"200w")}</span><span class="dati"><span class="nome">${titolo(d,i)}</span><span class="set">${dettagli(d,i)}</span><span class="set">${esc((gioco==="tutti"?G[o.s].n+" · ":"")+setDi(e))}</span></span></button>`+
   prezzi(o).map(p=>`<a class="p${p.meno?" meno":""}${p.v?"":" vuoto"}" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><span class="sito">${p.sito}</span><b>${p.v?euro(p.v):"Cerca ↗"}</b>${p.v&&p.sotto?`<i>${p.sotto}</i>`:""}</a>`).join("")+
   `<button class="stella" type="button" data-p="${k}" aria-pressed="${si}" aria-label="Preferita: ${esc(d.nomi[d.n[i]])}">${si?"★":"☆"}</button></li>`;
 }
@@ -223,8 +233,8 @@ function aggiungi(){
 function apri(c){
   const o=dove(c),{d,i,k}=o,q=ricerche(o),e=d.esp[d.e[i]],P=prezzi(o),x=$("scheda");
   const val=p=>p.v?`<b>${euro(p.v)}</b>`:"<small>nessun prezzo</small>",link=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
-  x.innerHTML=`<div class="scheda"><figure><div class="foto">${immagine(d,i,"in_1000x1000")}</div>${d.img[i]<0?"<figcaption>Foto di un'altra stampa della stessa carta</figcaption>":d.v[i]?"<figcaption>Esistono più versioni: la foto può non essere quella esatta</figcaption>":""}</figure><div>
-  <h2 id="titolo">${titolo(d,i)}</h2><span class="set">${esc([G[o.s].n,d.num[i],d.rar[d.r[i]]].filter(Boolean).join(" · "))}</span><span class="set">${esc(setDi(e))}</span>${d.ja[d.n[i]]?`<span class="set" lang="ja">${esc(d.ja[d.n[i]])}</span>`:""}
+  x.innerHTML=`<div class="scheda"><figure><div class="foto">${immagine(d,i,"in_1000x1000")}</div>${d.img[i]<0?"<figcaption>Foto di un'altra stampa della stessa carta</figcaption>":d.v[i]&&d.q[i]&4?"<figcaption>Esistono più versioni: la foto può non essere quella esatta</figcaption>":""}</figure><div>
+  <h2 id="titolo">${titolo(d,i)}</h2><span class="set">${dettagli(d,i,G[o.s].n)}</span><span class="set">${esc(setDi(e))}</span>${d.ja[d.n[i]]?`<span class="set" lang="ja">${esc(d.ja[d.n[i]])}</span>`:""}
   <table>
   <tr><th>Cardmarket</th><td>${val(P[0])}<small>${[d.tr[i]&&"tendenza "+euro(d.tr[i]),d.a30[i]&&"media 30 giorni "+euro(d.a30[i])].filter(Boolean).join(", ")}</small></td><td>${link(q.cm,"Apri")}</td></tr>
   <tr><th>CardTrader</th><td>${val(P[1])}</td><td>${link(q.ct,"Apri")}</td></tr>
@@ -252,7 +262,7 @@ async function andamento(o){
     const f=await r.json(),j=o.i%b,g=f.g.map(utc),gu=f.gu.map(utc),punti={};
     for(const s of "tlceu"){let p=0;const testo=f[s]?.[j],m=testo?.match(/^(\d+);(.*)$/),da=m?+m[1]:0,G=s==="u"?gu:g;punti[s]=testo?(m?m[2]:testo).split(",").map((x,n)=>[G[n+da],(p=x===""?p:+x)/100]).filter(x=>x[1]>0):[]}
     if($("andamento")?.dataset.k!==mio)return;
-    graf={k:mio,punti,inizio:g[0],medie:[["Media 30 giorni",o.d.a30[o.i]],["Media 7 giorni",f.m[j][0]/100],["Ultimo giorno",f.m[j][1]/100],["Tendenza oggi",o.d.tr[o.i]]].filter(x=>x[1]>0)};
+    graf={k:mio,inglese:o.d.esp[o.d.e[o.i]][3]==="?",punti,inizio:g[0],medie:[["Media 30 giorni",o.d.a30[o.i]],["Media 7 giorni",f.m[j][0]/100],["Ultimo giorno",f.m[j][1]/100],["Tendenza oggi",o.d.tr[o.i]]].filter(x=>x[1]>0)};
     disegna();
   }catch{if($("andamento")?.dataset.k===mio)$("andamento").innerHTML='<p class="nota">Andamento non disponibile. Controlla la connessione e riapri la carta.</p>'}
 }
@@ -281,7 +291,7 @@ function disegna(){
 }
 function nota(serie){
   const manca=["CardTrader","eBay"].filter((n,i)=>!serie.some(s=>s.id==="ce"[i]));
-  return`${serie.some(s=>s.id==="u")?"TCGplayer è il mercato americano, convertito in euro: utile per la tendenza, i prezzi europei possono essere diversi. ":""}Spedizione esclusa. Dove la linea si interrompe mancano i dati.`+(manca.length?` ${manca.join(" ed ")}: ancora nessun prezzo per questa carta.`:"");
+  return`${serie.some(s=>s.id==="u")?"TCGplayer è il mercato americano, convertito in euro: utile per la tendenza, i prezzi europei possono essere diversi. "+(graf.inglese?"Si riferisce all'edizione inglese. ":""):""}Spedizione esclusa. Dove la linea si interrompe mancano i dati.`+(manca.length?` ${manca.join(" ed ")}: ancora nessun prezzo per questa carta.`:"");
 }
 function tabella(serie){
   const date=[...new Set(serie.flatMap(s=>s.p.map(p=>p[0])))].sort((a,b)=>b-a),m=serie.map(s=>new Map(s.p));

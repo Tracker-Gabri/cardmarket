@@ -39,8 +39,30 @@ def cambi():
 
 # ------------------------------------------------------------ CardTrader
 
+ASIA = {"jp", "kr", "zh-CN", "zh-TW", "th", "id"}
+
+
+def lingue_giapponesi():
+    """Id Cardmarket delle carte in edizione giapponese."""
+    out = set()
+    for slug, conf in GIOCHI.items():
+        esp = json.loads((CATALOGO / f"{slug}.json").read_text(encoding="utf-8"))["esp"]
+        out |= {p["idProduct"] for p in cardmarket("prodotti", conf["cm"])[0]
+                if (esp.get(str(p["idExpansion"])) or ["", "", ""])[2] == "JP"}
+    return out
+
+
+def lingua(offerta):
+    return next((str(v) for k, v in (offerta.get("properties_hash") or {}).items() if k.endswith("_language") and v), "")
+
+
 def cardtrader(token, cambio):
-    """Prezzo minimo CardTrader per idProduct Cardmarket, un'espansione al secondo."""
+    """Prezzo minimo CardTrader per idProduct Cardmarket, un'espansione al secondo.
+
+    Una scheda CardTrader può riunire l'edizione inglese e quella giapponese, che su Cardmarket sono due prodotti:
+    in quel caso a ciascuna vanno solo le offerte nella sua lingua.
+    """
+    jp = lingue_giapponesi()
     api = "https://api.cardtrader.com/api/v2"
     h = {"Authorization": f"Bearer {token}"}
     p = STATO / "cardtrader.json"
@@ -73,11 +95,14 @@ def cardtrader(token, cambio):
                 if pr.get("cents") and not o.get("on_vacation"):
                     tasso = {"EUR": 1, "USD": cambio["USD"]}.get(pr["currency"])
                     if tasso:
-                        valori.append(pr["cents"] / 100 / tasso)
+                        valori.append((pr["cents"] / 100 / tasso, lingua(o)))
+            # Si separano le lingue solo se sappiamo distinguere le due edizioni
+            miste = len(cm) > 1 and 0 < sum(i in jp for i in cm) < len(cm)
             for i in cm:
                 stato["set"][str(i)] = e["id"]
-                if valori:
-                    stato["prezzi"][str(i)] = [round(min(valori), 2), b["id"]]
+                miei = [v for v, l in valori if not miste or (l == "jp" if i in jp else l not in ASIA)]
+                if miei:
+                    stato["prezzi"][str(i)] = [round(min(miei), 2), b["id"]]
                 else:
                     stato["prezzi"].pop(str(i), None)
         stato["esp"][str(e["id"])] = datetime.now(timezone.utc).isoformat(timespec="minutes")
@@ -157,13 +182,13 @@ def gioco(slug, stato_ct, eb, tcg, candidati):
         if info and not info[0] and s and n > sum(v.values()) / 2:
             info[0], info[1] = stato_ct["nomi"][str(s)][0], info[1] or stato_ct["nomi"][str(s)][1]
 
-    nomi, ja, esp, rar = {}, [], {}, {"": 0}
-    col = {k: [] for k in ("id", "n", "e", "num", "r", "v", "img", "low", "tr", "a30", "ct", "ctb", "eb")}
+    nomi, ja, esp, rar, ver = {}, [], {}, {"": 0}, {"": 0}
+    col = {k: [] for k in ("id", "n", "e", "num", "r", "ver", "q", "v", "img", "low", "tr", "a30", "ct", "ctb", "eb")}
     prodotti.sort(key=lambda p: p["idProduct"])
     medie, usa = [], []
     for p in prodotti:
         i = p["idProduct"]
-        c = cat["carte"].get(str(i)) or ["", "", 0, ""]
+        c = cat["carte"].get(str(i)) or ["", "", 0, "", 0, "", 5]  # carta più nuova del catalogo
         nome = pulisci(p["name"])
         if nome not in nomi:
             nomi[nome] = len(nomi)
@@ -174,11 +199,12 @@ def gioco(slug, stato_ct, eb, tcg, candidati):
         if e not in esp:
             esp[e] = [len(esp), [e] + (cat["esp"].get(str(e)) or ["", "", "", p["dateAdded"][:10]])]
         low, tr, a30, a7, a1 = prezzi_cm(listino.get(i, {}))
-        usa.append(c[4] if len(c) > 4 else 0)
+        usa.append(c[4])
         medie.append([storico.cent(a7), storico.cent(a1)])
         ctp = ct.get(str(i)) or [0, 0]
         num = codice(p["name"]) or c[0]
         riga = {"id": i, "n": nomi[nome], "e": esp[e][0], "num": num, "r": rar.setdefault(c[1], len(rar)),
+                "ver": ver.setdefault(c[5], len(ver)), "q": c[6],
                 "v": versione.get(i, 0), "img": c[2], "low": low, "tr": tr, "a30": a30,
                 "ct": ctp[0], "ctb": ctp[1], "eb": (eb.get(str(i)) or [0])[0]}
         for k, v in riga.items():
@@ -196,7 +222,7 @@ def gioco(slug, stato_ct, eb, tcg, candidati):
             col[k] = []
     # Id come differenze: il file si comprime molto meglio
     col["id"] = [b - a for a, b in zip([0] + col["id"], col["id"])]
-    scrivi(SITO / f"{slug}.json", {"nomi": list(nomi), "ja": ja, "esp": [x[1] for x in esp.values()], "rar": list(rar), **col})
+    scrivi(SITO / f"{slug}.json", {"nomi": list(nomi), "ja": ja, "esp": [x[1] for x in esp.values()], "rar": list(rar), "vers": list(ver), **col})
     prezzate = sum(1 for a, b in zip(col["low"], col["tr"]) if a or b)
     print(f"{slug}: {len(prodotti)} carte, {prezzate} con prezzo Cardmarket")
     return {"nome": conf["nome"], "carte": len(prodotti), "prezzate": prezzate, "aggiornato": creato,
