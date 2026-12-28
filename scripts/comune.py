@@ -13,15 +13,34 @@ CATALOGO = RADICE / "dati" / "catalogo"
 SITO = RADICE / "site" / "dati"
 UA = "CartePrezzi/1.0"
 
-# cm = id gioco Cardmarket, tcg = categorie TCGplayer (via tcgcsv.com)
+# cm = id gioco Cardmarket, tcg = categorie TCGplayer (via tcgcsv.com), ct = id gioco CardTrader
 GIOCHI = {
-    "pokemon": {"nome": "Pokémon", "cm": 6, "tcg": [3, 85]},
-    "yugioh": {"nome": "Yu-Gi-Oh!", "cm": 3, "tcg": [2]},
-    "dragonball": {"nome": "Dragon Ball", "cm": 13, "tcg": [27, 80]},
-    "onepiece": {"nome": "One Piece", "cm": 18, "tcg": [68]},
+    "pokemon": {"nome": "Pokémon", "cm": 6, "tcg": [3, 85], "ct": 5},
+    "yugioh": {"nome": "Yu-Gi-Oh!", "cm": 3, "tcg": [2], "ct": 4},
+    "dragonball": {"nome": "Dragon Ball", "cm": 13, "tcg": [27, 80], "ct": 9},
+    "onepiece": {"nome": "One Piece", "cm": 18, "tcg": [68], "ct": 15},
+    "magic": {"nome": "Magic", "cm": 1, "tcg": [1], "ct": 1},
+    "lorcana": {"nome": "Lorcana", "cm": 19, "tcg": [71], "ct": 18},
+    "riftbound": {"nome": "Riftbound", "cm": 22, "tcg": [89], "ct": 22},
+    "digimon": {"nome": "Digimon", "cm": 17, "tcg": [63], "ct": 8},
+    "starwars": {"nome": "Star Wars Unlimited", "cm": 21, "tcg": [79], "ct": 20},
+    "gundam": {"nome": "Gundam", "cm": 24, "tcg": [86], "ct": 23},
+    "fab": {"nome": "Flesh and Blood", "cm": 16, "tcg": [62], "ct": 6},
+    "vanguard": {"nome": "Vanguard", "cm": 8, "tcg": [16], "ct": 10},
+    "finalfantasy": {"nome": "Final Fantasy", "cm": 9, "tcg": [24], "ct": 2},
+    "weiss": {"nome": "Weiss Schwarz", "cm": 10, "tcg": [20]},
+    "forceofwill": {"nome": "Force of Will", "cm": 7, "tcg": [17], "ct": 3},
+    "sorcery": {"nome": "Sorcery", "cm": 25, "tcg": [77], "ct": 24},
+    "cyberpunk": {"nome": "Cyberpunk", "cm": 23, "tcg": [92], "ct": 27},
+    "battlespirits": {"nome": "Battle Spirits Saga", "cm": 20, "tcg": [72]},
+    "wow": {"nome": "World of Warcraft", "cm": 2, "tcg": [13]},
+    "destiny": {"nome": "Star Wars Destiny", "cm": 15, "tcg": [26]},
+    "spoils": {"nome": "The Spoils", "cm": 5, "tcg": []},
+    "mylittlepony": {"nome": "My Little Pony", "cm": 12, "tcg": [38]},
+    "dragoborne": {"nome": "Dragoborne", "cm": 11, "tcg": [28]},
 }
 
-RE_CODICE = re.compile(r"\(([A-Z]{1,5}\d{0,3}-[A-Z]{0,3}\d{1,4}[a-z]?)\)")
+RE_CODICE = re.compile(r"\(((?:[A-Z]{1,5}\d{0,3}-[A-Z]{0,3}\d{1,4}|\d{1,2}-\d{3})[a-z]?)\)")
 
 
 def scarica(url, tentativi=4, headers=None, dati=None):

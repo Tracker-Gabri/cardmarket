@@ -74,7 +74,52 @@ BANDAI = _tabella(
              "Infinite Saiyan Rare; Son Gohan Rare; Destruction Rare; Noble Hero Rare; Ignoble Villain Rare; Reboot Leader Rare"),
     ("F", 1, "Feature Rare"), ("", 1, "Promo=PR; Token"))
 
-TABELLE = {"pokemon": POKEMON, "yugioh": YUGIOH, "onepiece": BANDAI, "dragonball": BANDAI}
+# Le sigle deboli (gruppo vuoto) dicono da dove viene la carta, non la rarità: valgono solo se non c'è altro
+MAGIC = _tabella(
+    ("C", 1, "Common=C"), ("U", 1, "Uncommon=U"), ("R", 1, "Rare=R"), ("M", 1, "Mythic Rare=Mythic=M"),
+    ("", 1, "Terra base=L=Land=Basic Land; Token=T; Promo=P; Speciale=S=Special=Bonus"))
+
+BASE = "Promo=P; Token; Oversized; Fixed; Special; Alternate Art=Alternative Art=AA; SP; LK; Starter Exclusive"
+ALTRE = {
+    "lorcana": [("", 1, BASE)],
+    "riftbound": [("", 1, BASE)],
+    "starwars": [("", 1, "Promo; Token; Oversized")],
+    "fab": [("", 1, "Promo; Token"), ("G", 1, "Gold=Pirate Booty")],
+    "sorcery": [("", 1, "Promo; Token; Curio")],
+    "digimon": [("C", 1, "Common=C"), ("U", 1, "Uncommon=U"), ("R", 1, "Rare=R"), ("SR", 1, "Super Rare=SR"),
+                ("SEC", 1, "Secret Rare=SEC"), ("", 1, "Promo=P")],
+    "gundam": [("C", 1, "Common=C"), ("C", 5, "C+"), ("C", 6, "C++"), ("U", 1, "Uncommon=U"), ("U", 5, "U+"),
+               ("R", 1, "Rare=R"), ("R", 5, "R+"), ("LR", 1, "Legend Rare=LR"), ("LR", 5, "LR+"), ("LR", 6, "LR++"), ("", 1, BASE)],
+    "finalfantasy": [("", 1, "Promo")],
+    "forceofwill": [("", 1, "Special; Fixed; Promo; Starter Exclusive"), ("R", 1, "Rare"), ("R", 2, "Double Rare"),
+                    ("R", 5, "Ruler Rare; Sub Ruler Rare"), ("B", 1, "Magic Stone=Basic")],
+    "cyberpunk": [("C", 1, "Common=C"), ("U", 1, "Uncommon=UC"), ("R", 1, "Rare=R"), ("E", 1, "Epic Rare=E"), ("N", 1, "Nova Rare=NR"),
+                  ("S", 1, "Secret Rare=S"), ("I", 1, "Iconic Rare=IL=IO=IS"), ("", 1, "Promo")],
+    # Su CardTrader "Frame Rare" raccoglie molte rarità diverse: vince il nome più preciso
+    "vanguard": [("C", 1, "Common=C"), ("R", 1, "Rare=R"), ("R", 5, "R+"), ("RR", 1, "Double Rare=RR"), ("RRR", 1, "Triple Rare=RRR"),
+                 ("SP", 1, "Special Parallel=SP"), ("H", 1, "Holo=H=Holo Rare"), ("SEC", 1, "Secret Rare=SEC=SCR"),
+                 ("F", 1, "Frame Rare=FR; Special EX"), ("F", 5, "Double Frame Rare=FFR; Silver Rare=SR; Special Reprint (RE)=Special Reprint RE=RE"),
+                 ("VR", 1, "Vanguard Rare=VR"), ("SVR", 1, "Special Vanguard Rare=SVR"), ("GR", 1, "Generation Rare=GR"),
+                 ("SGR", 1, "Super Generation Rare=SGR"), ("RGR", 1, "Ragnarok Rare=Ragnarok Rare (RGR)=RGR"), ("SSR", 1, "Super Special Rare=SSR"),
+                 ("ORR", 1, "Over RR=ORR"), ("OR", 1, "Origin Rare=OR"), ("SIR", 1, "Special Illustration Rare=Special Illustration Rare (SIR)=SIR"),
+                 ("", 1, "Promo=PR; Token=T=T+; Trial Deck=Trial Deck (TD)=TD=Trial Deck Rare=TDR")],
+    "weiss": [("C", 1, "Common=C"), ("U", 1, "Uncommon=U"), ("R", 1, "Rare=R"), ("RR", 1, "Double Rare=RR"), ("CC", 1, "Climax Common=CC"),
+              ("CR", 1, "Climax Rare=CR"), ("TD", 1, "Trial Deck=TD"), ("PR", 1, "Promo=PR")],
+    "wow": [("C", 1, "Common=C"), ("U", 1, "Uncommon=U"), ("R", 1, "Rare=R"), ("E", 1, "Epic=E"), ("L", 1, "Legendary=L")],
+    "dragoborne": [("C", 1, "Common=C"), ("U", 1, "Uncommon=U"), ("R", 1, "Rare=R"), ("RR", 1, "Double Rare=RR"),
+                   ("SCR", 1, "Secret Rare=SCR"), ("TD", 1, "Trial Deck=TD")],
+}
+TABELLE = {"pokemon": POKEMON, "yugioh": YUGIOH, "onepiece": BANDAI, "dragonball": BANDAI, "magic": MAGIC,
+           **{g: _tabella(*r) for g, r in ALTRE.items()}}
+
+
+def registra(slug, nomi):
+    """Nei giochi senza una tabella completa ogni altra rarità usata dalle fonti vale come nome a sé."""
+    t = TABELLE.setdefault(slug, {})
+    for n in nomi:
+        n = (n or "").replace("’", "'").strip()
+        if n and n.lower() not in ("none", "unconfirmed", "-", "n/a"):
+            t.setdefault(n.lower(), (n, "F", 5) if slug == "vanguard" else (n, n.lower(), 1))
 
 
 def nome(slug, grezzo, giappone=False):
