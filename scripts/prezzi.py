@@ -67,8 +67,9 @@ def cardtrader(token, cambio):
     h = {"Authorization": f"Bearer {token}"}
     p = STATO / "cardtrader.json"
     stato = carica(p, {"esp": {}, "prezzi": {}})
-    ids = {4, 5, 9, 15}  # Yu-Gi-Oh!, Pokémon, Dragon Ball Super, One Piece
+    ids = {g["ct"] for g in GIOCHI.values() if g.get("ct")}
     stato.setdefault("nomi", {})
+    stato.setdefault("lingue", {})
     stato.setdefault("set", {})
     esp = [e for e in scarica_json(f"{api}/expansions", headers=h) if e["game_id"] in ids]
     esp.sort(key=lambda e: stato["esp"].get(str(e["id"]), ""))  # prima le meno aggiornate
@@ -100,9 +101,17 @@ def cardtrader(token, cambio):
             miste = len(cm) > 1 and 0 < sum(i in jp for i in cm) < len(cm)
             for i in cm:
                 stato["set"][str(i)] = e["id"]
-                miei = [v for v, l in valori if not miste or (l == "jp" if i in jp else l not in ASIA)]
+                miei = [(v, l) for v, l in valori if not miste or (l == "jp" if i in jp else l not in ASIA)]
+                minimi = {}
+                for v, l in miei:
+                    if l:
+                        minimi[l] = min(round(v, 2), minimi.get(l, 1e9))
+                if minimi:
+                    stato["lingue"][str(i)] = minimi
+                else:
+                    stato["lingue"].pop(str(i), None)
                 if miei:
-                    stato["prezzi"][str(i)] = [round(min(miei), 2), b["id"]]
+                    stato["prezzi"][str(i)] = [round(min(miei)[0], 2), b["id"]]
                 else:
                     stato["prezzi"].pop(str(i), None)
         stato["esp"][str(e["id"])] = datetime.now(timezone.utc).isoformat(timespec="minutes")
@@ -157,14 +166,22 @@ def prezzi_cm(l):
     return [l.get(k + s) or 0 for k in ("low", "trend", "avg30", "avg7", "avg1")]
 
 
-def gioco(slug, stato_ct, eb, tcg, candidati):
+def prezzi_foil(l):
+    """(minimo, tendenza) della versione foil o reverse, se la carta esiste anche normale."""
+    if not (l.get("trend") or l.get("low")):
+        return 0, 0
+    s = "-holo" if "low-holo" in l else "-foil"
+    return l.get("low" + s) or 0, l.get("trend" + s) or 0
+
+
+def gioco(slug, stato_ct, eb, candidati):
     conf = GIOCHI[slug]
-    ct = stato_ct["prezzi"]
+    ct, lingue = stato_ct["prezzi"], stato_ct.get("lingue", {})
     cat = json.loads((CATALOGO / f"{slug}.json").read_text(encoding="utf-8"))
     prodotti, _ = cardmarket("prodotti", conf["cm"])
     listino, creato = cardmarket("prezzi", conf["cm"])
     listino = {x["idProduct"]: x for x in listino}
-    if len(prodotti) < 1000 or len(listino) < 1000:
+    if len(prodotti) < 500 or len(listino) < 500:
         raise RuntimeError(f"{slug}: listino Cardmarket incompleto, mantengo il precedente")
 
     gemelle = defaultdict(list)
@@ -183,7 +200,7 @@ def gioco(slug, stato_ct, eb, tcg, candidati):
             info[0], info[1] = stato_ct["nomi"][str(s)][0], info[1] or stato_ct["nomi"][str(s)][1]
 
     nomi, ja, esp, rar, ver = {}, [], {}, {"": 0}, {"": 0}
-    col = {k: [] for k in ("id", "n", "e", "num", "r", "ver", "q", "v", "img", "low", "tr", "a30", "ct", "ctb", "eb")}
+    col = {k: [] for k in ("id", "n", "e", "num", "r", "ver", "q", "v", "img", "low", "tr", "a30", "lf", "tf", "ct", "ctb", "eb")}
     prodotti.sort(key=lambda p: p["idProduct"])
     medie, usa = [], []
     for p in prodotti:
@@ -203,9 +220,10 @@ def gioco(slug, stato_ct, eb, tcg, candidati):
         medie.append([storico.cent(a7), storico.cent(a1)])
         ctp = ct.get(str(i)) or [0, 0]
         num = codice(p["name"]) or c[0]
+        lf, tf = prezzi_foil(listino.get(i, {}))
         riga = {"id": i, "n": nomi[nome], "e": esp[e][0], "num": num, "r": rar.setdefault(c[1], len(rar)),
                 "ver": ver.setdefault(c[5], len(ver)), "q": c[6],
-                "v": versione.get(i, 0), "img": c[2], "low": low, "tr": tr, "a30": a30,
+                "v": versione.get(i, 0), "img": c[2], "low": low, "tr": tr, "a30": a30, "lf": lf, "tf": tf,
                 "ct": ctp[0], "ctb": ctp[1], "eb": (eb.get(str(i)) or [0])[0]}
         for k, v in riga.items():
             col[k].append(v)
@@ -216,8 +234,15 @@ def gioco(slug, stato_ct, eb, tcg, candidati):
         s: [storico.cent(v) for v in col[k]] for s, k in zip("tlce", ("tr", "low", "ct", "eb"))})
     archivio = storico.sfoltisci(archivio)
     storico.salva(slug, archivio)
-    storico.pubblica(slug, archivio, col["id"], medie, tcg, usa)
-    for k in ("ct", "ctb", "eb"):
+    storico.pubblica(slug, archivio, col["id"], medie, tcgplayer.carica(slug), usa, lingue)
+    # Prezzi per lingua, letti dalla pagina solo quando si sceglie una lingua: {lingua: [posizioni come differenze, prezzi]}
+    per_lingua = defaultdict(lambda: [[], []])
+    for n, i in enumerate(col["id"]):
+        for l, v in lingue.get(str(i), {}).items():
+            per_lingua[l][0].append(n)
+            per_lingua[l][1].append(v)
+    scrivi(SITO / "lingue" / f"{slug}.json", {l: [[b - a for a, b in zip([0] + n, n)], v] for l, (n, v) in per_lingua.items()})
+    for k in ("lf", "tf", "ct", "ctb", "eb"):
         if not any(col[k]):
             col[k] = []
     # Id come differenze: il file si comprime molto meglio
@@ -225,7 +250,7 @@ def gioco(slug, stato_ct, eb, tcg, candidati):
     scrivi(SITO / f"{slug}.json", {"nomi": list(nomi), "ja": ja, "esp": [x[1] for x in esp.values()], "rar": list(rar), "vers": list(ver), **col})
     prezzate = sum(1 for a, b in zip(col["low"], col["tr"]) if a or b)
     print(f"{slug}: {len(prodotti)} carte, {prezzate} con prezzo Cardmarket")
-    return {"nome": conf["nome"], "carte": len(prodotti), "prezzate": prezzate, "aggiornato": creato,
+    return {"nome": conf["nome"], "lingue": {l: len(n) for l, (n, _) in per_lingua.items()}, "carte": len(prodotti), "prezzate": prezzate, "aggiornato": creato,
             "ct": sum(1 for x in col["ct"] if x), "eb": sum(1 for x in col["eb"] if x)}
 
 
@@ -233,8 +258,7 @@ def tutti():
     ct = carica(STATO / "cardtrader.json", {"prezzi": {}})
     eb = carica(STATO / "ebay.json", {})
     candidati = []
-    tcg = tcgplayer.carica()
-    return {s: gioco(s, ct, eb, tcg, candidati) for s in GIOCHI}, candidati
+    return {s: gioco(s, ct, eb, candidati) for s in GIOCHI}, candidati
 
 
 def main():

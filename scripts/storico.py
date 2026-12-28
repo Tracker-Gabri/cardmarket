@@ -91,9 +91,9 @@ def compatta(riga):
     return (f"{primo};" if primo else "") + ",".join(out)
 
 
-def pubblica(slug, a, ids, medie, tcg, prodotti):
+def pubblica(slug, a, ids, medie, tcg, prodotti, lingue):
     """Scrive i blocchi per la pagina. medie: [media 7 giorni, media 1 giorno] per carta;
-    prodotti: id TCGplayer di ogni carta, 0 se non collegata."""
+    prodotti: id TCGplayer di ogni carta, 0 se non collegata; lingue: {id: {lingua: prezzo CardTrader}}."""
     cartella = SITO / "storico" / slug
     if cartella.exists():
         for f in cartella.glob("*.json"):
@@ -106,4 +106,4 @@ def pubblica(slug, a, ids, medie, tcg, prodotti):
         serie = {s: [compatta(x) for x in a[s][r].tolist()] for s in SERIE}
         serie["u"] = [compatta(tcg["u"][riga_tcg[p]].tolist()) if p in riga_tcg else "" for p in prodotti[inizio:inizio + BLOCCO]]
         scrivi(cartella / f"{inizio // BLOCCO}.json",
-               {"g": giorni, "gu": tcg["giorni"].tolist(), "m": medie[inizio:inizio + BLOCCO], **{s: v for s, v in serie.items() if any(v)}})
+               {"li": {k: v for k, i in enumerate(ids[inizio:inizio + BLOCCO]) if (v := lingue.get(str(i)))}, "g": giorni, "gu": tcg["giorni"].tolist(), "m": medie[inizio:inizio + BLOCCO], **{s: v for s, v in serie.items() if any(v)}})

@@ -77,6 +77,15 @@ BANDAI = _tabella(
 TABELLE = {"pokemon": POKEMON, "yugioh": YUGIOH, "onepiece": BANDAI, "dragonball": BANDAI}
 
 
+def registra(slug, nomi):
+    """Per i giochi senza una tabella completa ogni rarità usata dalle fonti vale come nome a sé."""
+    t = TABELLE.setdefault(slug, {})
+    for n in nomi:
+        n = (n or "").replace("’", "'").strip()
+        if n and n.lower() not in ("none", "unconfirmed", "-", "n/a"):
+            t.setdefault(n.lower(), (n, n.lower(), 1))
+
+
 def nome(slug, grezzo, giappone=False):
     """(nome, gruppo, rango) di una rarità scritta da una fonte, None se la fonte non la conosce."""
     g = (grezzo or "").replace("’", "'").replace("\xa0", " ").strip().lower()

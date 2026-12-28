@@ -7,6 +7,7 @@ Uso: python scripts/catalogo.py [--cache CARTELLA] [gioco ...]
 """
 import argparse
 import csv
+import gzip
 import io
 import json
 import re
@@ -20,6 +21,8 @@ from pathlib import Path
 import rarita
 from comune import CATALOGO, GIOCHI, cardmarket, codice, norm, scarica, scrivi
 
+# Giochi in cui il nome Cardmarket contiene il codice della carta: la rarità stampata dipende dal codice
+CON_CODICE = {"onepiece", "dragonball", "digimon", "gundam", "finalfantasy"}
 SOGLIA = 0.5  # somiglianza minima (Jaccard) per dare un nome a un'espansione
 
 
@@ -49,6 +52,8 @@ def gruppi_tcg(cache, categoria):
             if "Number" not in ext and "Rarity" not in ext:
                 continue  # buste, box e accessori
             num = ext.get("Number", "")
+            if categoria == 24:  # Final Fantasy: "15-119C" ha la rarità in coda
+                num = re.sub(r"(\d)[A-Z]$", r"\1", num)
             r = {"id": p["productId"], "num": num, "rar": ext.get("Rarity", ""), "nome": p["name"], "cat": categoria}
             for k in {norm(p["name"]), "#" + num}:
                 carte[k].append(r)
@@ -123,6 +128,43 @@ def leggi_tcgdex(cache):
     return esp, carte
 
 
+def leggi_scryfall(cache):
+    """Carte Magic con id Cardmarket: numero, rarità, versione, prodotto TCGplayer e set."""
+    f = cache / "scryfall.jsonl.gz"
+    if not f.exists():
+        h = {"Accept": "application/json"}
+        elenco = json.loads(scarica("https://api.scryfall.com/bulk-data", headers=h))["data"]
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(scarica(next(x["jsonl_download_uri"] for x in elenco if x["type"] == "default_cards"), headers=h))
+    bordi = {"borderless": "Borderless"}
+    cornici = {"extendedart": "Extended Art", "showcase": "Showcase", "etched": "Foil Etched", "inverted": "", "shatteredglass": "Shattered Glass"}
+    promo = {"prerelease": "Prerelease", "promopack": "Promo Pack", "surgefoil": "Surge Foil", "galaxyfoil": "Galaxy Foil",
+             "ripplefoil": "Ripple Foil", "halofoil": "Halo Foil", "silverfoil": "Silver Foil", "rainbowfoil": "Rainbow Foil",
+             "raisedfoil": "Raised Foil", "fracturefoil": "Fracture Foil", "manafoil": "Mana Foil", "confettifoil": "Confetti Foil",
+             "firstplacefoil": "First Place Foil", "doublerainbow": "Double Rainbow", "textured": "Textured Foil", "gilded": "Gilded Foil",
+             "serialized": "Serialized", "buyabox": "Buy-a-Box", "boxtopper": "Box Topper", "bundle": "Bundle", "fnm": "FNM",
+             "judgegift": "Judge Gift", "gameday": "Game Day", "playerrewards": "Player Rewards", "arenaleague": "Arena League",
+             "planeswalkerdeck": "Planeswalker Deck", "japanshowcase": "Japan Showcase", "poster": "Poster", "scroll": "Scroll",
+             "embossed": "Embossed", "thick": "Thick", "stepandcompleat": "Step-and-Compleat", "storechampionship": "Store Championship"}
+    carte = {}
+    with gzip.open(f, "rt", encoding="utf-8") as righe:
+        for r in righe:
+            if not r.startswith("{"):
+                continue
+            c = json.loads(r.rstrip().rstrip(","))
+            if not c.get("cardmarket_id"):
+                continue
+            v = [bordi.get(c.get("border_color"), "")] + [cornici.get(x, "") for x in c.get("frame_effects") or []] \
+                + [promo.get(x, "") for x in c.get("promo_types") or []]
+            if c.get("full_art") and not any(v):
+                v.append("Full Art")
+            carte.setdefault(c["cardmarket_id"], {
+                "num": c["collector_number"], "rar": c["rarity"].capitalize(), "tcg": c.get("tcgplayer_id") or c.get("tcgplayer_etched_id") or 0,
+                "ja": "", "jp": False, "ver": " · ".join(dict.fromkeys(x for x in v if x)),
+                "set": (c["set_name"], c["set"].upper(), c["released_at"])})
+    return carte
+
+
 def giapponese_pokemon(cache):
     righe = csv.reader(io.StringIO(in_cache(
         cache, "specie.csv",
@@ -173,11 +215,13 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
 
     {id: {"rar", "certa", "ver", "vercerta", "num", "tcg", "foto"}}. foto = prodotto TCGplayer con la stessa immagine.
     """
-    f = CATALOGO / "cardtrader.json"
+    f = CATALOGO / "cardtrader" / f"{gioco}.json"
     ct = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"rar": [], "ver": [], "carte": {}}
     schede = Counter(x[0][0] for x in ct["carte"].values())
     prodotti = {r["id"]: r for g in tcg for rs in g["carte"].values() for r in rs}
-    bandai = gioco in ("onepiece", "dragonball")
+    bandai = gioco in CON_CODICE
+    if gioco not in ("pokemon", "yugioh", "onepiece", "dragonball"):
+        rarita.registra(gioco, [*ct["rar"], *{r["rar"] for r in prodotti.values()}, *{d["rar"] for d in dex.values()}])
     tutti = [p for ps in per_esp.values() for p in ps]
 
     def rar(testo, i):
@@ -209,16 +253,18 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
             # Una scheda CardTrader con più id unisce edizione inglese e giapponese: il prodotto TCGplayer è l'inglese
             if not straniero and not (b and schede[b[0]] > 1 and lingua == "JP"):
                 c["tcg"] = t["id"]
-            if not c["ver"]:
+            if not c["ver"] and not (d and "ver" in d):
                 c["ver"] = " · ".join(v for x in re.findall(r"\(([^)]*)\)", t["nome"])
                                       for v in [rarita.versione(gioco, x, t["num"])[1]] if v and re.sub(r"\W", "", v).lower() not in lettere)
+        if d and d.get("ver"):
+            c["ver"] = d["ver"] if not c["ver"] or c["ver"].lower() in d["ver"].lower() else c["ver"]
         if gioco == "yugioh":
             c["num"] = t["num"] if t else ""
         elif gioco == "pokemon":
             interi = re.findall(r"\b[A-Za-z]{0,5}\d+/[A-Za-z0-9-]+", cv)
             c["num"] = interi[-1] if interi else (t and t["num"]) or (b and b[1]) or (d["num"] if d else "")
         else:
-            c["num"] = p["cod"] or (b and b[1].strip()) or (t and t["num"]) or ""
+            c["num"] = p["cod"] or (b and b[1].strip()) or (d and d["num"]) or (t and t["num"]) or ""
 
         voti = c["voti"]
         diretti = [v for v in (rar(cr, i), *(rar(x, i) for x in scritte)) if v and v[1]]
@@ -242,11 +288,13 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
                         p_ = 0.5  # TCGdex usa "None" anche quando non sa
                     voti.append((v, p_))
         else:
+            if dal_dex:
+                voti.append((dal_dex, 1))
             if dal_tcg:
                 voti.append((dal_tcg, 1))
             elif not diretti and rar(cr, i):
                 voti.append((rar(cr, i), 1))
-            if bandai and (gioco == "onepiece" or re.match(r"F|SB|E", p["cod"])):
+            if gioco == "onepiece" or gioco == "dragonball" and re.match(r"F|SB|E", p["cod"]):
                 speciale = next((v for v in diretti if v[1] in ("SP", "T", "G")), None)
                 if speciale:
                     c["voti"] = [(speciale, 9)]
@@ -293,7 +341,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
     for k, ids in gruppi.items():
         rs, poss, _ = attese.get(k, ((), (), None))
         if len(ids) == len(rs) == 1 and esiti[ids[0]][1] and poss[0] and dati[ids[0]]["voti"]:
-            v = rarita.TABELLE[gioco][esiti[ids[0]][0].lower()]
+            v = rarita.nome(gioco, esiti[ids[0]][0]) or ("", "", 0)
             if v[1] and v[1] != "P":
                 prove[k[0]][0] += v[1] == poss[0][1]
                 prove[k[0]][1] += 1
@@ -352,7 +400,7 @@ def costruisci(gioco, cache):
     chiavi_esp = {e: {"#" + p["cod"] if p["cod"] else p["k"] for p in ps} for e, ps in per_esp.items()}
     data_esp = {e: sorted(p["dateAdded"][:10] for p in ps)[len(ps) // 2] for e, ps in per_esp.items()}
 
-    con_codice = gioco in ("onepiece", "dragonball")
+    con_codice = gioco in CON_CODICE
 
     def chiavi_gruppo(g):
         ks = set(g["carte"])
@@ -376,6 +424,13 @@ def costruisci(gioco, cache):
         for e, v in esp.items():
             if v[2] == "JP" and immagini[e] and immagini[e][0][1]["lingua"] == "JP":
                 v[0] = immagini[e][0][1]["nome"]  # nome leggibile in caratteri latini
+    if gioco == "magic":
+        dex = leggi_scryfall(cache)
+        for e, ps in per_esp.items():
+            trovati = Counter(dex[p["idProduct"]]["set"] for p in ps if p["idProduct"] in dex).most_common(1)
+            if trovati and trovati[0][1] > len(ps) / 2:
+                nome, sigla, uscita = trovati[0][0]
+                esp[e] = [nome, sigla, "EN", uscita]
     if gioco == "yugioh":
         ja, sets = leggi_yugi(cache)
         nomi = migliori(chiavi_esp, sets, chiavi_gruppo, data_esp)

@@ -40,7 +40,7 @@ GIOCHI = {
     "dragoborne": {"nome": "Dragoborne", "cm": 11, "tcg": [28]},
 }
 
-RE_CODICE = re.compile(r"\(([A-Z]{1,5}\d{0,3}-[A-Z]{0,3}\d{1,4}[a-z]?)\)")
+RE_CODICE = re.compile(r"\(((?:[A-Z]{1,5}\d{0,3}-[A-Z]{0,3}\d{1,4}|\d{1,2}-\d{3})[a-z]?)\)")
 
 
 def scarica(url, tentativi=4, headers=None, dati=None):
