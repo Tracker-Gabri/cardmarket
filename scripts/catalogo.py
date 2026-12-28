@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
+import tcgplayer
 from comune import CATALOGO, GIOCHI, cardmarket, codice, norm, scarica, scrivi
 
 SOGLIA = 0.5  # somiglianza minima (Jaccard) per dare un nome a un'espansione
@@ -155,6 +156,40 @@ def leggi_yugi(cache):
 
 # ---------------------------------------------------------------- costruzione
 
+def collega(gioco, per_esp, esp, carte, gruppi, conf, exact):
+    """{id Cardmarket: prodotto TCGplayer} solo per abbinamenti sicuri, da usare per i prezzi.
+
+    Stessa lingua, stesso set e una sola versione. Se le versioni sono più d'una (alt art, foil...) e in
+    numero uguale nei due siti si abbinano per ordine di prezzo, purché i prezzi siano confrontabili.
+    """
+    listino = {x["idProduct"]: x.get("trend") or 0 for x in cardmarket("prezzi", conf["cm"])[0]}
+    a = tcgplayer.carica()
+    usa = dict(zip(a["ids"].tolist(), a["u"][:, -1].tolist())) if len(a["giorni"]) else {}
+    out = dict(exact)  # TCGdex dichiara entrambi gli id
+    for e, ps in per_esp.items():
+        if not gruppi[e]:
+            continue
+        g = gruppi[e][0][1]
+        if esp[e][2] != g["lingua"]:
+            continue
+        stessi = defaultdict(list)
+        for p in ps:
+            stessi["#" + p["cod"] if p["cod"] and "#" + p["cod"] in g["carte"] else p["k"]].append(p["idProduct"])
+        for k, ids in stessi.items():
+            rs = [r["id"] for r in g["carte"].get(k, [])]
+            if len(rs) != len(ids) or any(i in exact for i in ids):
+                continue
+            if len(rs) == 1:
+                out[ids[0]] = rs[0]
+            elif all(listino.get(i) for i in ids) and all(usa.get(r) for r in rs):
+                coppie = list(zip(sorted(ids, key=lambda i: listino[i]), sorted(rs, key=lambda r: usa[r])))
+                if all(0.25 <= usa[r] / 100 / listino[i] <= 4 for i, r in coppie):
+                    for i, r in coppie:
+                        out[i] = r
+                        carte.setdefault(i, ["", "", 0, ""])[2] = r  # anche la foto giusta
+    return out
+
+
 def costruisci(gioco, cache):
     conf = GIOCHI[gioco]
     prodotti, _ = cardmarket("prodotti", conf["cm"])
@@ -181,10 +216,11 @@ def costruisci(gioco, cache):
             tcg.append(g)
     immagini = migliori(chiavi_esp, tcg, chiavi_gruppo, data_esp)
 
-    esp, carte, ja = {}, {}, {}
+    esp, carte, ja, exact = {}, {}, {}, {}
     nomi = immagini
     if gioco == "pokemon":
         esp, carte = leggi_tcgdex(cache)
+        exact = {i: c[2] for i, c in carte.items() if c[2]}
         esp = {e: v for e, v in esp.items() if e in per_esp}
         for e, v in esp.items():
             if v[2] == "JP" and immagini[e] and immagini[e][0][1]["lingua"] == "JP":
@@ -250,6 +286,8 @@ def costruisci(gioco, cache):
             if fonte[e]:
                 abbina(e, fonte[e][0][1])
 
+    prezzi_usa = collega(gioco, per_esp, esp, carte, immagini, conf, exact)
+
     # Immagine di riserva: stessa carta (codice o nome) in un'altra espansione
     # Nei Pokémon lo stesso nome indica carte diverse: si confronta il nome con gli attacchi
     def chiave(p):
@@ -288,6 +326,8 @@ def costruisci(gioco, cache):
             if p["k"] in ja:
                 carte.setdefault(p["idProduct"], ["", "", 0, ""])[3] = ja[p["k"]]
 
+    for i, t in prezzi_usa.items():
+        carte[i] = [*carte.get(i, ["", "", 0, ""]), t]
     validi = {p["idProduct"] for p in prodotti}
     carte = {i: c for i, c in carte.items() if i in validi and any(c)}
     scrivi(CATALOGO / f"{gioco}.json", {"esp": esp, "carte": carte})
@@ -296,7 +336,7 @@ def costruisci(gioco, cache):
     print(f"{gioco}: {n} carte, {len(per_esp)} espansioni ({sum(1 for e in per_esp if esp[e][0])} con nome, "
           f"{con_nome / n:.0%} delle carte), immagine esatta {sum(1 for c in carte.values() if c[2] > 0) / n:.0%}, "
           f"di altra stampa {sum(1 for c in carte.values() if c[2] < 0) / n:.0%}, "
-          f"numero {sum(1 for c in carte.values() if c[0]) / n:.0%}, jp {sum(1 for c in carte.values() if c[3]) / n:.0%}")
+          f"TCGplayer {len(prezzi_usa) / n:.0%}, numero {sum(1 for c in carte.values() if c[0]) / n:.0%}, jp {sum(1 for c in carte.values() if c[3]) / n:.0%}")
 
 
 if __name__ == "__main__":

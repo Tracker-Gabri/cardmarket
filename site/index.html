@@ -8,9 +8,9 @@
 <title>Listino Carte</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='7' width='16' height='22' rx='2.5' fill='%2393a4b5' transform='rotate(-10 12 18)'/%3E%3Crect x='11' y='4' width='16' height='22' rx='2.5' fill='%231f45c9'/%3E%3C/svg%3E">
 <style>
-:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;
+:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;--g5:#ee7fac;
 --col:minmax(0,1fr) repeat(4,132px) 44px}
-@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90;--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05}}
+@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90;--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#e24d8b}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
@@ -242,15 +242,15 @@ let yenStoria=leggi("yenStoria",{}),graf=null,periodo=90;
 const GIORNO=864e5,utc=g=>Date.UTC(g/1e4|0,(g/100|0)%100-1,g%100),oggiN=()=>{const d=new Date;return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
 const dataBreve=(t,anno)=>new Date(t).toLocaleDateString("it-IT",{day:"numeric",month:"short",...(anno&&{year:"numeric"}),timeZone:"UTC"});
 function segnaYen(k,v){const t=oggiN(),l=(yenStoria[k]||[]).filter(p=>p[0]!==t);if(v>0)l.push([t,v]);if(l.length)yenStoria[k]=l;else delete yenStoria[k];salva("yenStoria",yenStoria)}
-const SERIE=[{id:"t",n:"Cardmarket, tendenza",c:"--g1"},{id:"l",n:"Cardmarket, offerta più bassa",c:"--g1",tratto:"2 5"},{id:"c",n:"CardTrader, offerta più bassa",c:"--g2"},{id:"e",n:"eBay, mediana annunci",c:"--g3"},{id:"y",n:"Mercari JP, inseriti da te",c:"--g4"}];
+const SERIE=[{id:"t",n:"Cardmarket, tendenza",c:"--g1"},{id:"l",n:"Cardmarket, offerta più bassa",c:"--g1",tratto:"2 5"},{id:"c",n:"CardTrader, offerta più bassa",c:"--g2"},{id:"e",n:"eBay, mediana annunci",c:"--g3"},{id:"y",n:"Mercari JP, inseriti da te",c:"--g4"},{id:"u",n:"TCGplayer (USA), prezzo di mercato",c:"--g5"}];
 const chiave=s=>`<svg width="20" height="8" aria-hidden="true"><path d="M1 4H19" stroke="var(${s.c})" stroke-width="2" stroke-linecap="round"${s.tratto?` stroke-dasharray="${s.tratto}"`:""}/></svg>`;
 
 async function andamento(o){
   graf=null;const q=$("andamento"),mio=o.k;q.dataset.k=mio;q.innerHTML='<p class="nota">Carico l\'andamento…</p>';
   try{
     const b=info.blocco,r=await fetch(`dati/storico/${o.s}/${Math.floor(o.i/b)}.json?v=${encodeURIComponent(info.generato)}`);if(!r.ok)throw 0;
-    const f=await r.json(),j=o.i%b,g=f.g.map(utc),punti={};
-    for(const s of "tlce"){let p=0;const testo=f[s]?.[j];punti[s]=testo?testo.split(",").map((x,n)=>[g[n],(p=x===""?p:+x)/100]).filter(x=>x[1]>0):[]}
+    const f=await r.json(),j=o.i%b,g=f.g.map(utc),gu=f.gu.map(utc),punti={};
+    for(const s of "tlceu"){let p=0;const testo=f[s]?.[j],m=testo?.match(/^(\d+);(.*)$/),da=m?+m[1]:0,G=s==="u"?gu:g;punti[s]=testo?(m?m[2]:testo).split(",").map((x,n)=>[G[n+da],(p=x===""?p:+x)/100]).filter(x=>x[1]>0):[]}
     if($("andamento")?.dataset.k!==mio)return;
     graf={k:mio,punti,inizio:g[0],medie:[["Media 30 giorni",o.d.a30[o.i]],["Media 7 giorni",f.m[j][0]/100],["Ultimo giorno",f.m[j][1]/100],["Tendenza oggi",o.d.tr[o.i]]].filter(x=>x[1]>0)};
     disegna();
@@ -270,7 +270,7 @@ function disegna(){
   const tutti=SERIE.map(s=>({...s,p:s.id==="y"?y:graf.punti[s.id]})).filter(s=>s.p.length);
   const date=[...new Set(tutti.flatMap(s=>s.p.map(p=>p[0])))].sort((a,b)=>a-b);
   if(date.length<2){medie(q);return}
-  const fine=date[date.length-1],lungo=(fine-date[0])/GIORNO,scelte=[[30,"30 giorni"],[90,"90 giorni"],[1e6,"Tutto"]].filter(([n],i)=>i===2||lungo>n&&date[date.length-2]>=fine-n*GIORNO);
+  const fine=date[date.length-1],lungo=(fine-date[0])/GIORNO,scelte=[[30,"30 giorni"],[90,"90 giorni"],[365,"1 anno"],[1e6,"Tutto"]].filter(([n])=>n===1e6||lungo>n&&date[date.length-2]>=fine-n*GIORNO);
   const per=scelte.some(x=>x[0]===periodo)?periodo:1e6;
   const serie=tutti.map(s=>({...s,p:s.p.filter(p=>p[0]>=fine-per*GIORNO)})).filter(s=>s.p.length);
   q.innerHTML=`<div class="andamento-testa"><h3>Andamento del prezzo</h3>${scelte.length>1?`<div class="periodo" role="group" aria-label="Periodo">${scelte.map(([n,t])=>`<button type="button" data-n="${n}" aria-pressed="${n===per}">${t}</button>`).join("")}</div>`:""}</div>
@@ -281,7 +281,7 @@ function disegna(){
 }
 function nota(serie){
   const manca=["CardTrader","eBay"].filter((n,i)=>!serie.some(s=>s.id==="ce"[i]));
-  return"Un valore al giorno, spedizione esclusa. Dove la linea si interrompe mancano i dati."+(manca.length?` ${manca.join(" ed ")}: ancora nessun prezzo per questa carta.`:"");
+  return`${serie.some(s=>s.id==="u")?"TCGplayer è il mercato americano, convertito in euro: utile per la tendenza, i prezzi europei possono essere diversi. ":""}Spedizione esclusa. Dove la linea si interrompe mancano i dati.`+(manca.length?` ${manca.join(" ed ")}: ancora nessun prezzo per questa carta.`:"");
 }
 function tabella(serie){
   const date=[...new Set(serie.flatMap(s=>s.p.map(p=>p[0])))].sort((a,b)=>b-a),m=serie.map(s=>new Map(s.p));

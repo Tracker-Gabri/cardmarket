@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from statistics import median
 
 import storico
+import tcgplayer
 from comune import CATALOGO, GIOCHI, SITO, cardmarket, codice, pulisci, scarica, scarica_json, scrivi
 
 STATO = CATALOGO.parent / "stato"  # prezzi CardTrader/eBay già raccolti, riusati tra un giro e l'altro
@@ -131,7 +132,7 @@ def prezzi_cm(l):
     return [l.get(k + s) or 0 for k in ("low", "trend", "avg30", "avg7", "avg1")]
 
 
-def gioco(slug, stato_ct, eb, candidati):
+def gioco(slug, stato_ct, eb, tcg, candidati):
     conf = GIOCHI[slug]
     ct = stato_ct["prezzi"]
     cat = json.loads((CATALOGO / f"{slug}.json").read_text(encoding="utf-8"))
@@ -159,7 +160,7 @@ def gioco(slug, stato_ct, eb, candidati):
     nomi, ja, esp, rar = {}, [], {}, {"": 0}
     col = {k: [] for k in ("id", "n", "e", "num", "r", "v", "img", "low", "tr", "a30", "ct", "ctb", "eb")}
     prodotti.sort(key=lambda p: p["idProduct"])
-    medie = []
+    medie, usa = [], []
     for p in prodotti:
         i = p["idProduct"]
         c = cat["carte"].get(str(i)) or ["", "", 0, ""]
@@ -173,6 +174,7 @@ def gioco(slug, stato_ct, eb, candidati):
         if e not in esp:
             esp[e] = [len(esp), [e] + (cat["esp"].get(str(e)) or ["", "", "", p["dateAdded"][:10]])]
         low, tr, a30, a7, a1 = prezzi_cm(listino.get(i, {}))
+        usa.append(c[4] if len(c) > 4 else 0)
         medie.append([storico.cent(a7), storico.cent(a1)])
         ctp = ct.get(str(i)) or [0, 0]
         num = codice(p["name"]) or c[0]
@@ -188,7 +190,7 @@ def gioco(slug, stato_ct, eb, candidati):
         s: [storico.cent(v) for v in col[k]] for s, k in zip("tlce", ("tr", "low", "ct", "eb"))})
     archivio = storico.sfoltisci(archivio)
     storico.salva(slug, archivio)
-    storico.pubblica(slug, archivio, col["id"], medie)
+    storico.pubblica(slug, archivio, col["id"], medie, tcg, usa)
     for k in ("ct", "ctb", "eb"):
         if not any(col[k]):
             col[k] = []
@@ -205,7 +207,8 @@ def tutti():
     ct = carica(STATO / "cardtrader.json", {"prezzi": {}})
     eb = carica(STATO / "ebay.json", {})
     candidati = []
-    return {s: gioco(s, ct, eb, candidati) for s in GIOCHI}, candidati
+    tcg = tcgplayer.carica()
+    return {s: gioco(s, ct, eb, tcg, candidati) for s in GIOCHI}, candidati
 
 
 def main():
@@ -220,6 +223,11 @@ def main():
             cardtrader(token, cambio)
         except Exception as e:
             print(f"::warning::CardTrader non aggiornato: {e}")
+    if interroga:
+        try:
+            tcgplayer.aggiorna(cambio["USD"])
+        except Exception as e:
+            print(f"::warning::TCGplayer non aggiornato: {e}")
     info, candidati = tutti()
     if all(chiavi):
         try:
