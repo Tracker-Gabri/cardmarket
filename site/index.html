@@ -45,7 +45,7 @@ h1{font-size:26px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.02em
 .nome{display:block;font-weight:650;overflow-wrap:anywhere}
 .nome small{font-weight:400;color:var(--tenue);font-size:13px}
 .set{display:block;color:var(--tenue);font-size:13px;overflow-wrap:anywhere}
-.ver{color:var(--testo);font-weight:600}.dubbio{color:var(--dubbio);font-weight:600}
+.ver{color:var(--testo);font-weight:600}.prob{color:var(--tenue)}.dubbio{color:var(--dubbio);font-weight:600}
 .p{display:block;text-align:right;text-decoration:none;color:var(--testo);border-radius:6px;padding:6px 8px;margin-right:-8px;font-variant-numeric:tabular-nums;min-width:0}
 .p:hover{background:var(--fondo)}
 .p b{display:block;font-size:16px;font-weight:650;white-space:nowrap}
@@ -131,7 +131,7 @@ dialog::backdrop{background:rgb(8 14 20/.6)}
 <footer class="largo">
  <p><button class="azione" id="porta" type="button">Copia preferite su un altro dispositivo</button></p>
  <p>L'ordine per valore usa la tendenza di vendita Cardmarket; le carte con soli annunci e nessuna vendita recente sono in fondo. In verde il prezzo più basso tra quelli disponibili. Cardmarket: offerta più bassa in qualsiasi lingua e condizione, con la tendenza sotto. CardTrader: offerta più bassa, nella lingua scelta se ne imposti una. Foil e reverse: offerta più bassa su Cardmarket. eBay: valore mediano degli annunci Compralo Subito, non delle vendite. Mercari: prezzo in yen che inserisci tu, convertito al cambio BCE. Spedizione, dogana e commissioni sono escluse.</p>
- <p>Dati: listini pubblici Cardmarket, <a href="https://tcgdex.dev">TCGdex</a>, <a href="https://tcgcsv.com">TCGCSV</a>, <a href="https://github.com/DawnbrandBots/yaml-yugi">YAML Yugi</a>, <a href="https://pokeapi.co">PokéAPI</a>, <a href="https://scryfall.com">Scryfall</a>. Rarità e versioni vengono da CardTrader, TCGplayer, Scryfall, TCGdex e YAML Yugi messi a confronto: dove le fonti non concordano, o nessuna indica quella precisa carta, trovi "da verificare". Alcuni nomi di espansione, lingue e immagini sono abbinati in automatico e possono essere imprecisi. Sito non affiliato ai marchi citati.</p>
+ <p>Dati: listini pubblici Cardmarket, <a href="https://tcgdex.dev">TCGdex</a>, <a href="https://tcgcsv.com">TCGCSV</a>, <a href="https://github.com/DawnbrandBots/yaml-yugi">YAML Yugi</a>, <a href="https://pokeapi.co">PokéAPI</a>, <a href="https://scryfall.com">Scryfall</a>. Rarità e versioni vengono da CardTrader, TCGplayer, Scryfall, TCGdex e YAML Yugi messi a confronto: dove le fonti non concordano, o nessuna indica quella precisa carta, trovi "da verificare". "Probabile" indica una rarità ricavata dall'ordine delle versioni e dal prezzo. Alcuni nomi di espansione, lingue e immagini sono abbinati in automatico e possono essere imprecisi. Sito non affiliato ai marchi citati.</p>
 </footer>
 <dialog id="scheda" aria-labelledby="titolo"></dialog>
 <div id="avviso" role="status" hidden></div>
@@ -234,10 +234,10 @@ function ricerche({s,i,d}){
 const immagine=(d,i,g)=>d.img[i]?`<img loading="lazy" decoding="async" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/${Math.abs(d.img[i])}_${g}.jpg">`:"senza foto";
 function titolo(d,i){const[,a,b]=d.nomi[d.n[i]].match(/^(.*?)(?:\s*\[(.*)\])?$/)||[0,d.nomi[d.n[i]],""];return esc(a||d.nomi[d.n[i]])+(d.v[i]?` <small>V.${d.v[i]}</small>`:"")+(b?` <small>${esc(b)}</small>`:"")}
 
-// Numero, rarità e versione. d.q: 1 = rarità in dubbio (più possibilità separate da |), 2 = versione in dubbio
+// Numero, rarità e versione. d.q: 1 = rarità in dubbio (più possibilità separate da |), 2 = versione in dubbio, 8 = rarità dedotta
 function dettagli(d,i,prima){
   const q=d.q[i],r=d.rar[d.r[i]],v=d.vers[d.ver[i]],x=[prima,d.num[i]].filter(Boolean).map(esc),dubbio=t=>`<span class="dubbio">${t}</span>`;
-  if(q&1)x.push(r?esc(r.replace(/\|(?=[^|]*$)/," o ").replace(/\|/g,", ")):"",dubbio(r?"da verificare":"rarità da verificare"));else x.push(esc(r));
+  if(q&1)x.push(r?esc(r.replace(/\|(?=[^|]*$)/," o ").replace(/\|/g,", ")):"",dubbio(r?"da verificare":"rarità da verificare"));else x.push(esc(r)+(q&8?' <span class="prob">(probabile)</span>':""));
   if(v)x.push(`<span class="ver">${esc(v)}</span>`);
   if(q&2&&!(q&1))x.push(dubbio("versione da verificare"));
   return x.filter(Boolean).join(" · ");
@@ -257,7 +257,7 @@ function apri(c){
   const o=dove(c),{d,i,k}=o,q=ricerche(o),e=d.esp[d.e[i]],P=prezzi(o),x=$("scheda");
   const val=p=>p.v?`<b>${euro(p.v)}</b>`:"<small>nessun prezzo</small>",link=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
   x.innerHTML=`<div class="scheda"><figure><div class="foto">${immagine(d,i,"in_1000x1000")}</div>${d.img[i]<0?"<figcaption>Foto di un'altra stampa della stessa carta</figcaption>":d.v[i]&&d.q[i]&4?"<figcaption>Esistono più versioni: la foto può non essere quella esatta</figcaption>":""}</figure><div>
-  <h2 id="titolo">${titolo(d,i)}</h2><span class="set">${dettagli(d,i,G[o.s].n)}</span><span class="set">${esc(setDi(e))}</span>${d.ja[d.n[i]]?`<span class="set" lang="ja">${esc(d.ja[d.n[i]])}</span>`:""}
+  <h2 id="titolo">${titolo(d,i)}</h2><span class="set">${dettagli(d,i,G[o.s].n)}</span><span class="set">${esc(setDi(e))}</span>${d.q[i]&8?`<span class="set">Rarità ricavata dall'ordine delle versioni e dal prezzo: controllala nel titolo della pagina Cardmarket.</span>`:""}${d.ja[d.n[i]]?`<span class="set" lang="ja">${esc(d.ja[d.n[i]])}</span>`:""}
   <table>
   <tr><th>Cardmarket</th><td>${val(P[0])}<small>${[d.tr[i]&&"tendenza "+euro(d.tr[i]),d.a30[i]&&"media 30 giorni "+euro(d.a30[i])].filter(Boolean).join(", ")}</small></td><td>${link(q.cm,"Apri")}</td></tr>
   ${d.lf[i]||d.tf[i]?`<tr><th>${o.s==="pokemon"?"Reverse holo":"Foil"}</th><td><b>${euro(d.lf[i]||d.tf[i])}</b><small>${d.lf[i]&&d.tf[i]?"tendenza "+euro(d.tf[i])+", ":""}Cardmarket</small></td><td></td></tr>`:""}

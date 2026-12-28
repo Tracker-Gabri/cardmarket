@@ -391,6 +391,11 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
                     esiti[i] = list(rarita.vota(dati[i]["voti"], poss))
         rarita.per_esclusione(gruppi, esiti, buone)
 
+    listino = {x["idProduct"]: x.get("avg30") or x.get("trend") or 0 for x in cardmarket("prezzi", GIOCHI[gioco]["cm"])[0]}
+    prezzo = listino.get
+    f = CATALOGO / "dedotte.json"
+    tutte = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    prima = tutte.get(gioco, {})
     for k, ids in gruppi.items():
         rs, poss, g = attese.get(k, ((), (), None))
         unici = list(dict.fromkeys(v[0] for v in poss if v))
@@ -401,11 +406,24 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
             stessa_lingua = g and esp[k[0]][2] == g["lingua"]
             if len(ids) == len(rs) == 1 and rs[0]["id"] and stessa_lingua and affidabile(k[0]) and not dati[i]["foto"]:
                 dati[i]["tcg"] = dati[i]["foto"] = rs[0]["id"]
+        aperte = [i for i in ids if not esiti[i][1] and not dati[i]["voti"]]
+        if len(aperte) == len(ids) > 1 and affidabile(k[0]):
+            dedotte = rarita.deduci(gioco, ids, poss, prezzo)
+            nomi_poss = {v[0] for v in poss if v}
+            # Una deduzione già fatta resta: i prezzi cambiano ogni giorno, la carta no
+            if not dedotte and all(prima.get(str(i)) in nomi_poss for i in ids):
+                dedotte = {i: prima[str(i)] for i in ids}
+            for i, r in dedotte.items():
+                esiti[i] = [r, True]
+                dati[i]["dedotta"] = True
         # Versioni che restano indistinguibili tra loro
         uguali = Counter((esiti[i][0], dati[i]["ver"], coda(dati[i]["num"])) for i in ids)
         for i in ids:
             if len(ids) > 1 and uguali[esiti[i][0], dati[i]["ver"], coda(dati[i]["num"])] > 1:
                 dati[i]["vercerta"] = False
+    nuove = {str(i): esiti[i][0] for i, c in sorted(dati.items()) if c.get("dedotta")}
+    if nuove or prima:
+        scrivi(f, {**tutte, gioco: nuove})
     # {"id Cardmarket": ["rarità", "versione"]}, la versione si può omettere
     viste = json.loads((CATALOGO / "verificate.json").read_text(encoding="utf-8"))
     for i, c in dati.items():
@@ -416,6 +434,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
         tipo = ct["rar"][b[2]] if b else ""
         if str(i) in viste:  # controllata a mano su Cardmarket
             c["rar"], c["ver"], c["certa"], c["vercerta"] = *(viste[str(i)] + [c["ver"]])[:2], True, True
+            c.pop("dedotta", None)
             continue
         tipo = {"AA": "Alternate Art", "P": "Promo"}.get(tipo, tipo)
         if tipo in ("Promo", "Alternate Art", "SP", "LK", "Oversized") and c["rar"] != tipo and (
@@ -574,10 +593,10 @@ def costruisci(gioco, cache):
             if p["k"] in ja:
                 carte.setdefault(p["idProduct"], ["", "", 0, ""])[3] = ja[p["k"]]
 
-    # [numero, rarità ("A|B" se in dubbio), foto, nome giapponese, prodotto TCGplayer, versione, dubbi (1 rarità, 2 versione, 4 foto)]
+    # [numero, rarità ("A|B" se in dubbio), foto, nome giapponese, prodotto TCGplayer, versione, dubbi (1 rarità, 2 versione, 4 foto, 8 rarità dedotta)]
     for i, d in dati.items():
         c = carte.setdefault(i, ["", "", 0, ""])
-        carte[i] = [c[0], d["rar"], c[2], c[3], d["tcg"], d["ver"], (not d["certa"]) + 2 * (not d["vercerta"]) + 4 * (not d["foto"])]
+        carte[i] = [c[0], d["rar"], c[2], c[3], d["tcg"], d["ver"], (not d["certa"]) + 2 * (not d["vercerta"]) + 4 * (not d["foto"]) + 8 * bool(d.get("dedotta"))]
     validi = {p["idProduct"] for p in prodotti}
     carte = {i: c for i, c in carte.items() if i in validi and any(c)}
     scrivi(CATALOGO / f"{gioco}.json", {"esp": esp, "carte": carte})
@@ -587,7 +606,8 @@ def costruisci(gioco, cache):
           f"{con_nome / n:.0%} delle carte), immagine esatta {sum(1 for c in carte.values() if c[2] > 0) / n:.0%}, "
           f"di altra stampa {sum(1 for c in carte.values() if c[2] < 0) / n:.0%}, "
           f"TCGplayer {sum(1 for d in dati.values() if d['tcg']) / n:.0%}, "
-          f"rarità certa {sum(1 for d in dati.values() if d['certa']) / n:.1%}, "
+          f"rarità certa {sum(1 for d in dati.values() if d['certa'] and not d.get('dedotta')) / n:.1%}, "
+          f"dedotta {sum(1 for d in dati.values() if d.get('dedotta')) / n:.1%}, "
           f"versione da verificare {sum(1 for d in dati.values() if not d['vercerta']) / n:.1%}, numero {sum(1 for c in carte.values() if c[0]) / n:.0%}, jp {sum(1 for c in carte.values() if c[3]) / n:.0%}")
 
 
