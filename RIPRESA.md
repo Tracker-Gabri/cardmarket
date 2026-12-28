@@ -21,7 +21,7 @@ Sito: https://tracker-gabri.github.io/cardmarket/ (pubblicato dal ramo `main`). 
 
 ## Da fare
 1. **Yu-Gi-Oh! (28 dicembre 2026):** 80,7% certe, 12,2% probabili, 6.315 da verificare. Le versioni si riconoscono dall'ordine degli id nel set:
-   - `dati/catalogo/ordini.json`: ordine delle rarità set per set, letto nei titoli Cardmarket trovati con il motore di ricerca (75 titoli controllati alla fine, tutti giusti). Attenzione: anni vicini possono avere ordini diversi (Chaos Impact: V.3 Ultimate; Dark Neostorm: V.4 Ultimate). Non generalizzare senza un titolo.
+   - `dati/catalogo/ordini.json`: ordine delle rarità set per set, letto nei titoli Cardmarket trovati con il motore di ricerca (primo controllo su 65 titoli: 46 giusti, 1 sbagliato e poi corretto nel set 4694, 16 ancora da verificare, 2 non trovati; controllo finale su 30 titoli, in parte gli stessi: 29 giusti, 1 da verificare). Attenzione: anni vicini possono avere ordini diversi (Chaos Impact: V.3 Ultimate; Dark Neostorm: V.4 Ultimate). Non generalizzare senza un titolo.
    - `rarita.ordine_nel_set` (prezzi del set, 99,3%), `ordine_per_convenzione` (coppie confermate in almeno 8 set), `blocchi` (99,9%).
    - Scartate: V.1 più rara quando il prezzo scende (92,6%), quattro versioni in ordine di elenco.
    - Set ancora aperti: 6061 Quarter Century Art Collection e 4539 Prismatic Art Collection (più illustrazioni), 6051, 6666, 5787, 6760 (senza nome), 4583 Rising Rampage, 4620 Cybernetic Horizon, 4592.
