@@ -16,7 +16,7 @@ Sito: https://tracker-gabri.github.io/cardmarket/ (pubblicato dal ramo `main`). 
 - Storico TCGplayer settimanale da febbraio 2024 (`scripts/tcgplayer.py`, finitura fissa per prodotto) e listini Cardmarket da Internet Archive, nel ramo `storico`.
 
 ## Da fare
-1. **Altre carte Duelist Legacy con due versioni** (per esempio DL2-001 e DL2-005): stesso dubbio tra Ultra Rare e Ultra Parallel Rare di Exodia DL2-089, che l'utente ha controllato su Cardmarket (V.1 Ultra Rare, V.2 Ultra Parallel Rare) ed è in `verificate.json`. Non estendere la conferma alle altre senza una prova.
+1. **Versioni ancora dubbie.** Per Yu-Gi-Oh! e Weiss Schwarz la rarità si deduce da ordine degli id e prezzo (`rarita.deduci`, 12.320 carte, segnate "probabile" e salvate in `dedotte.json`). Sulle Yu-Gi-Oh! note è giusta nel 99,3% dei casi. Non usarla dove il prezzo non sale o con più di 3 versioni: sbaglia spesso. Il titolo delle pagine Cardmarket contiene la rarità, ma il sito blocca i programmi: le carte viste dall'utente o nei titoli del motore di ricerca vanno in `verificate.json`.
 2. **Rarità mancanti.** Weiss Schwarz (33% certe), World of Warcraft, Star Wars Destiny e Battle Spirits hanno solo TCGplayer, abbinato per nome del set. The Spoils e My Little Pony non hanno fonti. Servirebbe una fonte con l'id Cardmarket.
 3. **Link Cardmarket per lingua** (`&language=N`): non verificabile in automatico perché Cardmarket blocca i programmi, chiedere all'utente.
 4. **eBay:** account sviluppatore in attesa di approvazione. Poi servono i secret `EBAY_CLIENT_ID` e `EBAY_CLIENT_SECRET`, inseriti dall'utente con `gh secret set`, mai in chat.
