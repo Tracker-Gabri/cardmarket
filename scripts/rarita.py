@@ -179,7 +179,7 @@ def vota(voti, possibili=()):
     for (n, g, r), p in forti:
         peso[g] += p
         nomi[g][n, r] += p
-    for g in {v[1] for v in possibili if v}:
+    for g in dict.fromkeys(v[1] for v in possibili if v):
         peso[g] += 1
         for n, gg, r in possibili:
             if gg == g:
