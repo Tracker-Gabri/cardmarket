@@ -1,0 +1,33 @@
+name: Dettagli carte
+
+on:
+  schedule:
+    - cron: "10 2 * * 1" # ogni lunedì, prima dell'aggiornamento prezzi
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: Mostra solo qualche scheda di esempio
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  dettagli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python scripts/dettagli.py ${{ inputs.prova && 'prova' || '' }}
+        env:
+          CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }}
+      - if: ${{ !inputs.prova }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dati/catalogo/cardtrader.json
+          git diff --cached --quiet || (git commit -m "Dettagli carte aggiornati" && git pull --rebase && git push)
