@@ -1,7 +1,8 @@
 """Costruisce dati/catalogo/*.json: nomi delle espansioni, numeri, rarità, immagini e nomi giapponesi.
 
-I file pubblici di Cardmarket contengono solo id e nome della carta. Il resto si ricava
-confrontando ogni espansione con TCGdex (Pokémon), TCGCSV (tutti) e YAML Yugi (Yu-Gi-Oh!).
+I file pubblici di Cardmarket contengono solo id e nome della carta. Rarità, versione e prodotto TCGplayer
+vengono dalle fonti che dichiarano l'id Cardmarket: CardTrader (dettagli.py) e TCGdex (Pokémon). Per le altre
+carte si confronta ogni espansione con TCGCSV (tutti) e YAML Yugi (Yu-Gi-Oh!). Come si decide: rarita.py.
 Uso: python scripts/catalogo.py [--cache CARTELLA] [gioco ...]
 """
 import argparse
@@ -10,11 +11,13 @@ import io
 import json
 import re
 import subprocess
+import tarfile
 import time
 from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
+import rarita
 from comune import CATALOGO, GIOCHI, cardmarket, codice, norm, scarica, scrivi
 
 SOGLIA = 0.5  # somiglianza minima (Jaccard) per dare un nome a un'espansione
@@ -46,7 +49,7 @@ def gruppi_tcg(cache, categoria):
             if "Number" not in ext and "Rarity" not in ext:
                 continue  # buste, box e accessori
             num = ext.get("Number", "")
-            r = {"id": p["productId"], "num": num, "rar": ext.get("Rarity", "")}
+            r = {"id": p["productId"], "num": num, "rar": ext.get("Rarity", ""), "nome": p["name"], "cat": categoria}
             for k in {norm(p["name"]), "#" + num}:
                 carte[k].append(r)
         if carte:
@@ -85,34 +88,38 @@ def giorni(a, b):
 # ---------------------------------------------------------------- Pokémon
 
 def leggi_tcgdex(cache):
-    base = cache / "tcgdex"
+    """Espansioni e carte con id Cardmarket. Si legge l'archivio git: aprire 40.000 file uno a uno è lentissimo."""
+    base = cache / "tcgdex.git"
     if not base.exists():
-        subprocess.run(["git", "clone", "-q", "--depth", "1",
+        subprocess.run(["git", "clone", "-q", "--bare", "--depth", "1",
                         "https://github.com/tcgdex/cards-database.git", str(base)], check=True)
+    tar = subprocess.run(["git", "-C", str(base), "archive", "HEAD", "data", "data-asia"], check=True, capture_output=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as z:
+        testi = {m.name: z.extractfile(m).read().decode("utf-8") for m in z if m.isfile() and m.name.endswith(".ts")}
     esp, carte = {}, {}
-    for radice, lingua, chiave in (("data", "EN", "en"), ("data-asia", "JP", "ja")):
-        for f in sorted((base / radice).glob("*/*.ts")):
-            t = f.read_text(encoding="utf-8")
+    for percorso, t in sorted(testi.items()):
+        parti = percorso[:-3].split("/")
+        asia = parti[0] == "data-asia"
+        if len(parti) == 3:
             blocco = re.search(r"\bname:\s*\{(.*?)\n\s*\}", t, re.S)
             nomi = dict(re.findall(r"""['"]?([a-z-]+)['"]?:\s*["'`](.+?)["'`],?\s*$""", blocco[1] if blocco else "", re.M))
-            nome = nomi.get(chiave) or f.stem
+            nome = nomi.get("ja" if asia else "en") or parti[-1]
             sigla = re.search(r"\bid:\s*[\"'](.+?)[\"']", t)
-            sigla = sigla[1] if sigla else f.stem
+            sigla = sigla[1] if sigla else parti[-1]
             m = re.search(r"cardmarket:\s*(\d+)", t)
             if m:
                 d = re.search(r"\d{4}-\d\d-\d\d", t)
                 uff = re.search(r"official:\s*[\"'](.+?)[\"']", t)
-                esp.setdefault(int(m[1]), [nome, uff[1] if uff else sigla, lingua, d[0] if d else ""])
-            for c in f.with_suffix("").glob("*.ts"):
-                t = c.read_text(encoding="utf-8")
-                ja = re.search(r"name:\s*\{[^}]*?\bja:\s*[\"'`](.+?)[\"'`],?\s*\n", t)
-                rar = re.search(r"\n\s*rarity:\s*[\"'](.+?)[\"']", t)
-                for b in re.findall(r"thirdParty:\s*\{([^}]*)\}", t):
-                    cm = re.search(r"cardmarket:\s*(\d+)", b)
-                    if cm:
-                        tp = re.search(r"tcgplayer:\s*(\d+)", b)
-                        r = rar[1] if rar and rar[1] != "None" else ""
-                        carte.setdefault(int(cm[1]), [c.stem, r, int(tp[1]) if tp else 0, ja[1] if ja else ""])
+                esp.setdefault(int(m[1]), [nome, uff[1] if uff else sigla, "JP" if asia else "EN", d[0] if d else ""])
+        elif len(parti) == 4:
+            ja = re.search(r"name:\s*\{[^}]*?\bja:\s*[\"'`](.+?)[\"'`],?\s*\n", t)
+            rar = re.search(r"\n\s*rarity:\s*[\"'](.+?)[\"']", t)
+            for b in re.findall(r"thirdParty:\s*\{([^}]*)\}", t):
+                cm = re.search(r"cardmarket:\s*(\d+)", b)
+                if cm:
+                    tp = re.search(r"tcgplayer:\s*(\d+)", b)
+                    carte.setdefault(int(cm[1]), {"num": parti[-1], "rar": rar[1] if rar else "", "tcg": int(tp[1]) if tp else 0,
+                                                  "ja": ja[1] if ja else "", "jp": asia})
     return esp, carte
 
 
@@ -147,13 +154,192 @@ def leggi_yugi(cache):
                     "id": 0, "nome": s["set_name"], "lingua": et, "data": "", "carte": defaultdict(list), "sig": Counter()})
                 g["sig"][s["set_number"].split("-")[0]] += 1
                 rar = s.get("rarities") or []
-                g["carte"][k].append({"id": 0, "num": s["set_number"], "rar": rar[0] if len(rar) == 1 else ""})
+                g["carte"][k] += [{"id": 0, "num": s["set_number"], "rar": r} for r in rar or [""]]
     for g in sets.values():
         g["sigla"] = g["sig"].most_common(1)[0][0]
     return ja, list(sets.values())
 
 
 # ---------------------------------------------------------------- costruzione
+
+def coda(num):
+    """Ultima cifra del numero di carta: "OP07-040a", "063/101" e "DB1-040" -> 40, 63, 40."""
+    m = re.findall(r"\d+", (num or "").split("/")[0])
+    return int(m[-1]) if m else None
+
+
+def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
+    """Rarità, versione, numero e prodotto TCGplayer di ogni carta.
+
+    {id: {"rar", "certa", "ver", "vercerta", "num", "tcg", "foto"}}. foto = prodotto TCGplayer con la stessa immagine.
+    """
+    f = CATALOGO / "cardtrader.json"
+    ct = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"rar": [], "ver": [], "carte": {}}
+    schede = Counter(x[0][0] for x in ct["carte"].values())
+    prodotti = {r["id"]: r for g in tcg for rs in g["carte"].values() for r in rs}
+    bandai = gioco in ("onepiece", "dragonball")
+    tutti = [p for ps in per_esp.values() for p in ps]
+
+    def rar(testo, i):
+        return rarita.nome(gioco, testo, esp[esp_di[i]][2] == "JP")
+
+    esp_di = {p["idProduct"]: p["idExpansion"] for p in tutti}
+    dati = {}
+    for p in tutti:
+        i = p["idProduct"]
+        lingua = esp[esp_di[i]][2]
+        b = (ct["carte"].get(str(i)) or [None])[0]
+        d = dex.get(i)
+        lettere = re.sub(r"\W", "", p["name"]).lower()
+        c = dati[i] = {"rar": "", "certa": False, "ver": "", "vercerta": True, "num": "", "tcg": 0, "foto": 0, "voti": [], "fissa": None}
+        cr, cv, scritte, num = "", "", [], p["cod"]
+        if b:
+            cr, cv = ct["rar"][b[2]], ct["ver"][b[3]]
+            num = num or b[1]
+            scritte, c["ver"] = rarita.versione(gioco, cv, b[1], esp[esp_di[i]][1])
+        # Il prodotto TCGplayer vale solo se il numero di carta coincide
+        t = None
+        for x in (b[4] if b else 0, d["tcg"] if d else 0):
+            r = prodotti.get(x)
+            if r and not t and (coda(r["num"]) is None or coda(num or (d and d["num"])) in (None, coda(r["num"]))):
+                t = r
+        if t:
+            c["foto"] = t["id"]
+            straniero = gioco == "pokemon" and lingua in ("EN", "JP") and (t["cat"] == 85) != (lingua == "JP")
+            # Una scheda CardTrader con più id unisce edizione inglese e giapponese: il prodotto TCGplayer è l'inglese
+            if not straniero and not (b and schede[b[0]] > 1 and lingua == "JP"):
+                c["tcg"] = t["id"]
+            if not c["ver"]:
+                c["ver"] = " · ".join(v for x in re.findall(r"\(([^)]*)\)", t["nome"])
+                                      for v in [rarita.versione(gioco, x, t["num"])[1]] if v and re.sub(r"\W", "", v).lower() not in lettere)
+        if gioco == "yugioh":
+            c["num"] = t["num"] if t else ""
+        elif gioco == "pokemon":
+            interi = re.findall(r"\b[A-Za-z]{0,5}\d+/[A-Za-z0-9-]+", cv)
+            c["num"] = interi[-1] if interi else (t and t["num"]) or (b and b[1]) or (d["num"] if d else "")
+        else:
+            c["num"] = p["cod"] or (b and b[1].strip()) or (t and t["num"]) or ""
+
+        voti = c["voti"]
+        diretti = [v for v in (rar(cr, i), *(rar(x, i) for x in scritte)) if v and v[1]]
+        for v in dict.fromkeys(diretti):
+            voti.append((v, 1 / len({x[1] for x in diretti})))
+        dal_tcg, dal_dex = t and rar(t["rar"], i), d and rar(d["rar"], i)
+        if gioco == "pokemon":
+            speciale = next((v for v in diretti if v[1] == "P"), None)
+            if speciale:  # Promo e Oversized indicano da dove viene la carta: prevalgono sulla rarità originale
+                c["voti"] = [(speciale, 9)]
+                continue
+            if b and cr == "Fixed":
+                voti[:] = [(v, 0.5 if v[1] == "N" else p_) for v, p_ in voti]
+                c["fissa"] = lingua != "JP" and not (dal_dex and dal_dex[1] == "N") and not (dal_tcg and dal_tcg[1] == "N")
+            for v, asia in ((dal_tcg, t and t["cat"] == 85), (dal_dex, False)):
+                if v and not (diretti and v[1] == "P"):
+                    p_ = 1
+                    if cr == "Fixed" and asia and v[1] in "CUR" and v[2] < 3:
+                        p_ = 0.4  # TCGplayer scrive "Common" anche per le carte giapponesi senza simbolo di rarità
+                    if v[1] == "N" and any(x[2] >= 3 for x in diretti):
+                        p_ = 0.5  # TCGdex usa "None" anche quando non sa
+                    voti.append((v, p_))
+        else:
+            if dal_tcg:
+                voti.append((dal_tcg, 1))
+            elif not diretti and rar(cr, i):
+                voti.append((rar(cr, i), 1))
+            if bandai and (gioco == "onepiece" or re.match(r"F|SB|E", p["cod"])):
+                speciale = next((v for v in diretti if v[1] in ("SP", "T", "G")), None)
+                if speciale:
+                    c["voti"] = [(speciale, 9)]
+
+    if bandai:  # la rarità stampata dipende dal codice, uguale per tutte le versioni
+        per_codice = defaultdict(Counter)
+        visti = {(r["num"], r["id"], r["rar"]) for g in tcg for rs in g["carte"].values() for r in rs}
+        for n, _, x in visti:
+            v = rarita.nome(gioco, x)
+            if v and v[1] not in ("", "SP", "T", "G"):
+                per_codice[n][v] += 1
+        for p in tutti:
+            b = ct["carte"].get(str(p["idProduct"]))
+            v = b and rarita.nome(gioco, ct["rar"][b[0][2]])
+            if p["cod"] and v and v[1] not in ("", "SP", "T", "G", "F"):
+                per_codice[p["cod"]][v] += 1
+        for p in tutti:
+            c, voti = dati[p["idProduct"]], per_codice.get(p["cod"])
+            if voti and p["cod"] and c["voti"][:1] != [] and c["voti"][0][1] == 9:
+                continue
+            if voti and p["cod"]:
+                v, n = voti.most_common(1)[0]
+                if n >= 0.75 * sum(voti.values()):
+                    c["voti"].append((v, 1))
+
+    esiti = {i: list(rarita.vota(c["voti"])) for i, c in dati.items()}
+
+    # Candidate dalle liste dei set, per nome o codice: valgono solo se l'espansione è riconosciuta bene,
+    # cioè se dove abbiamo anche una prova diretta le due coincidono
+    gruppi, attese, liste = defaultdict(list), {}, {}
+    for e, ps in per_esp.items():
+        for fonte in fonti:
+            if fonte[e]:
+                liste.setdefault(e, []).append(fonte[e][0][1])
+        for p in ps:
+            gruppi[e, p["cod"] or p["name"]].append(p["idProduct"])
+            k = (e, p["cod"] or p["name"])
+            for g in liste.get(e, []) if k not in attese else ():
+                rs = g["carte"].get("#" + p["cod"]) if p["cod"] else g["carte"].get(p["k"])
+                if rs:
+                    attese[k] = (rs, [rar(r["rar"], p["idProduct"]) for r in rs], g)
+                    break
+    prove = defaultdict(lambda: [0, 0])
+    for k, ids in gruppi.items():
+        rs, poss, _ = attese.get(k, ((), (), None))
+        if len(ids) == len(rs) == 1 and esiti[ids[0]][1] and poss[0] and dati[ids[0]]["voti"]:
+            v = rarita.TABELLE[gioco][esiti[ids[0]][0].lower()]
+            if v[1] and v[1] != "P":
+                prove[k[0]][0] += v[1] == poss[0][1]
+                prove[k[0]][1] += 1
+
+    def affidabile(e):
+        ok, n = prove[e]
+        return ok >= 0.95 * n if n >= 5 else esp[e][2] in ("EN", "JP") and ok == n
+
+    if gioco == "yugioh":  # la lista ufficiale delle rarità di quel numero vota insieme alle altre fonti
+        buone = {k: [v for v in poss if v] for k, (_, poss, _) in attese.items() if affidabile(k[0]) and all(poss)}
+        for k, poss in buone.items():
+            for i in gruppi[k]:
+                if dati[i]["voti"]:
+                    esiti[i] = list(rarita.vota(dati[i]["voti"], poss))
+        rarita.per_esclusione(gruppi, esiti, buone)
+
+    for k, ids in gruppi.items():
+        rs, poss, g = attese.get(k, ((), (), None))
+        unici = list(dict.fromkeys(v[0] for v in poss if v))
+        for i in ids:
+            if not esiti[i][0]:
+                certa = len(unici) == 1 and all(poss) and len(ids) == len(rs) and affidabile(k[0])
+                esiti[i] = ["|".join(unici), certa]
+            stessa_lingua = g and esp[k[0]][2] == g["lingua"]
+            if len(ids) == len(rs) == 1 and rs[0]["id"] and stessa_lingua and affidabile(k[0]) and not dati[i]["foto"]:
+                dati[i]["tcg"] = dati[i]["foto"] = rs[0]["id"]
+        # Versioni che restano indistinguibili tra loro
+        uguali = Counter((esiti[i][0], dati[i]["ver"], coda(dati[i]["num"])) for i in ids)
+        for i in ids:
+            if len(ids) > 1 and uguali[esiti[i][0], dati[i]["ver"], coda(dati[i]["num"])] > 1:
+                dati[i]["vercerta"] = False
+    # {"id Cardmarket": ["rarità", "versione"]}, la versione si può omettere
+    viste = json.loads((CATALOGO / "verificate.json").read_text(encoding="utf-8"))
+    for i, c in dati.items():
+        c["rar"], c["certa"] = esiti[i]
+        b = ct["carte"].get(str(i))
+        tipo = ct["rar"][b[0][2]] if b else ""
+        if str(i) in viste:  # controllata a mano su Cardmarket
+            c["rar"], c["ver"], c["certa"], c["vercerta"] = *(viste[str(i)] + [c["ver"]])[:2], True, True
+            continue
+        if not c["ver"] and tipo in ("Promo", "Alternate Art") and c["rar"] != "Promo":
+            c["ver"] = tipo
+        if c["rar"] == rarita.SENZA and c["fissa"]:
+            c["rar"] = rarita.FISSA
+    return dati
+
 
 def costruisci(gioco, cache):
     conf = GIOCHI[gioco]
@@ -181,10 +367,11 @@ def costruisci(gioco, cache):
             tcg.append(g)
     immagini = migliori(chiavi_esp, tcg, chiavi_gruppo, data_esp)
 
-    esp, carte, ja = {}, {}, {}
+    esp, carte, ja, dex = {}, {}, {}, {}
     nomi = immagini
     if gioco == "pokemon":
-        esp, carte = leggi_tcgdex(cache)
+        esp, dex = leggi_tcgdex(cache)
+        carte = {i: [c["num"], "", c["tcg"], c["ja"]] for i, c in dex.items()}
         esp = {e: v for e, v in esp.items() if e in per_esp}
         for e, v in esp.items():
             if v[2] == "JP" and immagini[e] and immagini[e][0][1]["lingua"] == "JP":
@@ -226,7 +413,8 @@ def costruisci(gioco, cache):
             d = data_esp[e] if data_esp[e] > "1990" else ""
             esp[e] = ["", s, "", d]
 
-    # Numero, rarità e immagine di ogni carta
+    # Numero e immagine dalle liste dei set. Con più versioni l'ordine degli id è solo un'ipotesi: va bene per la
+    # foto, non per la rarità
     def abbina(e, gruppo):
         gruppi = defaultdict(list)
         for p in per_esp[e]:
@@ -242,13 +430,17 @@ def costruisci(gioco, cache):
                 certo = len(rs) == len(ps)
                 c = carte.setdefault(p["idProduct"], ["", "", 0, ""])
                 c[0] = c[0] or (r["num"] if certo or len({x["num"] for x in rs}) == 1 else "")
-                c[1] = c[1] or (r["rar"] if certo or len({x["rar"] for x in rs}) == 1 else "")
                 c[2] = c[2] or r["id"]
 
     for e in per_esp:
         for fonte in ([nomi, immagini] if nomi is not immagini else [immagini]):
             if fonte[e]:
                 abbina(e, fonte[e][0][1])
+
+    dati = risolvi(gioco, per_esp, esp, [nomi, immagini] if nomi is not immagini else [immagini], tcg, dex)
+    for i, d in dati.items():
+        c = carte.setdefault(i, ["", "", 0, ""])
+        c[0], c[2] = d["num"] or c[0], d["foto"] or c[2]
 
     # Immagine di riserva: stessa carta (codice o nome) in un'altra espansione
     # Nei Pokémon lo stesso nome indica carte diverse: si confronta il nome con gli attacchi
@@ -288,6 +480,10 @@ def costruisci(gioco, cache):
             if p["k"] in ja:
                 carte.setdefault(p["idProduct"], ["", "", 0, ""])[3] = ja[p["k"]]
 
+    # [numero, rarità ("A|B" se in dubbio), foto, nome giapponese, prodotto TCGplayer, versione, dubbi (1 rarità, 2 versione, 4 foto)]
+    for i, d in dati.items():
+        c = carte.setdefault(i, ["", "", 0, ""])
+        carte[i] = [c[0], d["rar"], c[2], c[3], d["tcg"], d["ver"], (not d["certa"]) + 2 * (not d["vercerta"]) + 4 * (not d["foto"])]
     validi = {p["idProduct"] for p in prodotti}
     carte = {i: c for i, c in carte.items() if i in validi and any(c)}
     scrivi(CATALOGO / f"{gioco}.json", {"esp": esp, "carte": carte})
@@ -296,7 +492,9 @@ def costruisci(gioco, cache):
     print(f"{gioco}: {n} carte, {len(per_esp)} espansioni ({sum(1 for e in per_esp if esp[e][0])} con nome, "
           f"{con_nome / n:.0%} delle carte), immagine esatta {sum(1 for c in carte.values() if c[2] > 0) / n:.0%}, "
           f"di altra stampa {sum(1 for c in carte.values() if c[2] < 0) / n:.0%}, "
-          f"numero {sum(1 for c in carte.values() if c[0]) / n:.0%}, jp {sum(1 for c in carte.values() if c[3]) / n:.0%}")
+          f"TCGplayer {sum(1 for d in dati.values() if d['tcg']) / n:.0%}, "
+          f"rarità certa {sum(1 for d in dati.values() if d['certa']) / n:.1%}, "
+          f"versione da verificare {sum(1 for d in dati.values() if not d['vercerta']) / n:.1%}, numero {sum(1 for c in carte.values() if c[0]) / n:.0%}, jp {sum(1 for c in carte.values() if c[3]) / n:.0%}")
 
 
 if __name__ == "__main__":

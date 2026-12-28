@@ -38,6 +38,18 @@ jobs:
         with:
           python-version: "3.13"
 
+      # Lo storico vive nel ramo "storico", riscritto ogni volta con un solo commit per non gonfiare il repository.
+      # Se il ramo esiste ma non si riesce a leggerlo il lavoro si ferma, per non sovrascriverlo.
+      - name: Leggi lo storico
+        run: |
+          set -o pipefail
+          pip install --quiet numpy
+          if git ls-remote --exit-code origin storico >/dev/null; then
+            git fetch --depth 1 origin storico
+            mkdir -p dati/storico && git archive FETCH_HEAD | tar -x -C dati/storico
+            ls dati/storico/*.npz
+          elif [ $? -ne 2 ]; then exit 1; fi
+
       # Il lunedì si cercano le espansioni nuove. Se una fonte non risponde resta il catalogo precedente.
       - name: Catalogo
         run: |
@@ -59,15 +71,6 @@ jobs:
           path: dati/stato
           key: stato-${{ github.run_id }}
           restore-keys: stato-
-      # Lo storico vive nel ramo "storico", riscritto ogni volta con un solo commit per non gonfiare il repository.
-      # Se il ramo esiste ma non si riesce a leggerlo il lavoro si ferma, per non sovrascriverlo.
-      - name: Leggi lo storico
-        run: |
-          pip install --quiet numpy
-          if git ls-remote --exit-code origin storico >/dev/null; then
-            git fetch --depth 1 origin storico
-            mkdir -p dati/storico && git archive FETCH_HEAD | tar -x -C dati/storico
-          elif [ $? -ne 2 ]; then exit 1; fi
       - name: Prezzi
         run: python scripts/prezzi.py
         env:

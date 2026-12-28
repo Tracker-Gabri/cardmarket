@@ -1,0 +1,183 @@
+"""Decide rarità e versione di ogni carta confrontando più fonti.
+
+Nessuna fonte è sempre giusta: su CardTrader, per esempio, capita "Common" su una scheda che nella versione
+dice "Quarter Century Secret Rare". Ogni fonte collegata alla carta vota per una rarità; vince quella con più
+voti. In caso di parità, o se manca una prova legata proprio a quella carta, il dato resta "da verificare" e
+si elencano le possibilità.
+"""
+import re
+from collections import Counter, defaultdict
+
+SENZA = "Senza rarità"
+FISSA = "Rarità fissa (mazzo)"
+
+
+def _tabella(*righe):
+    """gruppo, rango, "nome=alias=alias; nome..." -> {alias minuscolo: (nome, gruppo, rango)}
+    Nello stesso gruppo i nomi sono compatibili e vince il più specifico (rango più alto)."""
+    t = {}
+    for gruppo, rango, nomi in righe:
+        for blocco in nomi.split(";"):
+            alias = [a.strip() for a in blocco.split("=") if a.strip()]
+            for a in alias:
+                t[a.lower()] = (alias[0], gruppo, rango)
+    return t
+
+
+POKEMON = _tabella(
+    ("C", 1, "Common"), ("C", 2, "Common Holo"), ("U", 1, "Uncommon"),
+    ("R", 1, "Rare"), ("R", 2, "Holo Rare=Rare Holo=Super Rare Holo"),
+    ("R", 3, "Ultra Rare; Shiny Holo Rare"), ("R", 4, "Secret Rare=Shiny Secret Rare"),
+    ("R", 6, "Double Rare; Triple Rare; Super Rare; Illustration Rare=Art Rare; Character Rare; Character Super Rare;"
+             "Special Illustration Rare=Special Illustraion Rare=Special Art Rare=Special Illustration;"
+             "Hyper Rare; Mega Hyper Rare; Mega Ultra Rare; Mega Attack Rare; Rainbow Rare=Rainbow Secret Rare;"
+             "Gold Secret Rare; Shiny Rare; Shiny Rare V; Shiny Rare VMAX; Shiny Ultra Rare;"
+             "ACE SPEC Rare=Rare ACE=ACE Rare; Radiant Rare=Kagayaku; Amazing Rare; Prism Rare; Holo Rare V;"
+             "Holo Rare VMAX; Holo Rare VSTAR; Rare Holo LV.X; Rare Prime; Rare BREAK; LEGEND=Rare Holo LEGEND;"
+             "Shining=Rare Shining; Classic Collection; Pikachu Rare; Futuristic Rare; Black White Rare; RGB Rare;"
+             "Trainer Rare; Full Art Trainer"),
+    ("N", 1, "Senza rarità=Fixed=No Rarity=None"),
+    ("P", 9, "Promo"), ("P", 10, "Oversized"))
+
+YUGIOH = _tabella(
+    ("C", 1, "Common"),
+    ("C", 5, "Short Print; Super Short Print; Normal Rare; Normal Parallel Rare; Kaiba Corporation Common;"
+             "Duel Terminal Normal Parallel Rare=Duel Terminal Common; Duel Terminal Technology Common;"
+             "Duel Terminal Normal Rare Parallel Rare"),
+    ("R", 1, "Rare"), ("R", 5, "Duel Terminal Rare Parallel Rare; Rare Parallel Rare; Kaiba Corporation Rare"),
+    ("S", 1, "Super Rare"), ("S", 5, "Super Parallel Rare; Duel Terminal Super Parallel Rare; Millennium Super Rare"),
+    ("U", 1, "Ultra Rare=UR"),
+    ("U", 5, "Ultra Parallel Rare; Duel Terminal Ultra Parallel Rare; Duel Terminal Technology Ultra Rare=Duel Terminal Ultra Rare;"
+             "Ultra Pharaoh's Rare=Ultra Rare (Pharaoh's Rare); Emblazoned Ultra Rare; Kaiba Corporation Ultra Rare;"
+             "Millennium Ultra Rare; Ultra Rare (Special Blue Version); Ultra Rare (Special Purple Version);"
+             "Silver Ultra Rare; Blue Ultra Rare; Red Ultra Rare; Green Ultra Rare; Purple Ultra Rare"),
+    ("X", 1, "Secret Rare"),
+    ("X", 5, "Prismatic Secret Rare; Secret Parallel Rare; Extra Secret Rare; Extra Secret Parallel Rare; 20th Secret Rare;"
+             "Ultra Secret Rare; Emblazoned Secret Rare; Secret Pharaoh's Rare; Millennium Secret Rare;"
+             "Duel Terminal Secret Parallel Rare; Secret Rare (Special Red Version); Secret Rare (Special Blue Version)"),
+    ("SL", 1, "Starlight Rare=StR"), ("SL", 5, "10000 Secret Rare"), ("QC", 1, "Quarter Century Secret Rare"),
+    ("PS", 1, "Platinum Secret Rare"), ("PL", 1, "Platinum Rare"), ("UT", 1, "Ultimate Rare"),
+    ("UT", 5, "Prismatic Ultimate Rare"), ("CR", 1, "Collector's Rare=Collectors Rare=Collector's Rare Rare"),
+    ("CR", 5, "Prismatic Collector's Rare"), ("GH", 1, "Ghost Rare"), ("GH", 5, "Ghost/Gold Rare; Holographic Rare; Holographic Parallel Rare"),
+    ("G", 1, "Gold Rare"), ("G", 5, "Premium Gold Rare; Millennium Gold Rare"), ("GS", 1, "Gold Secret Rare"),
+    ("SF", 1, "Starfoil Rare=Starfoil"), ("SH", 1, "Shatterfoil Rare=Shatterfoil"), ("MO", 1, "Mosaic Rare=Mosaic"),
+    ("GM", 1, "Grand Master Rare"), ("MI", 1, "Millennium Rare"),
+    ("", 1, "Parallel Rare; Special; Token; Oversized=Jumbo Oversized; Promo"))
+
+# One Piece e Dragon Ball: la rarità è quella stampata, "Alternate Art" e simili sono versioni
+BANDAI = _tabella(
+    ("C", 1, "Common=C"), ("U", 1, "Uncommon=UC"), ("R", 1, "Rare=R"), ("S", 1, "Super Rare=SR"),
+    ("X", 1, "Secret Rare=SEC=SCR"), ("L", 1, "Leader=L"), ("SP", 1, "Special Rare=SP=SPR"),
+    ("SP", 5, "Special Leader Rare; Special Rare Signature"), ("T", 1, "Treasure Rare=TR"), ("G", 1, "God Rare"),
+    ("D", 1, "DON!!"), ("CO", 1, "Concept Rare"), ("E", 1, "Expansion Rare"), ("ST", 1, "Starter Rare"), ("M", 1, "Merit"),
+    ("F", 5, "Destroyer & Angel Rare; Giant Force Rare; Duo Power Rare; Iconic Attack Rare; Dragon Ball Rare;"
+             "Infinite Saiyan Rare; Son Gohan Rare; Destruction Rare; Noble Hero Rare; Ignoble Villain Rare; Reboot Leader Rare"),
+    ("F", 1, "Feature Rare"), ("", 1, "Promo=PR; Token"))
+
+TABELLE = {"pokemon": POKEMON, "yugioh": YUGIOH, "onepiece": BANDAI, "dragonball": BANDAI}
+
+
+def nome(slug, grezzo, giappone=False):
+    """(nome, gruppo, rango) di una rarità scritta da una fonte, None se la fonte non la conosce."""
+    g = (grezzo or "").replace("’", "'").replace("\xa0", " ").strip().lower()
+    if slug == "yugioh" and giappone and g == "prismatic secret rare":
+        g = "starlight rare"  # stesso trattamento, nome diverso nell'edizione giapponese
+    return TABELLE[slug].get(g)
+
+
+# ---------------------------------------------------------------- versioni
+
+UGUALI = {"full-art": "Full Art", "full art": "Full Art", "pre-release stamped": "Pre-Release Stamp",
+          "non holo": "Non-Holo", "reverse energy holo": "Energy Reverse Holo", "jumbo oversized": "Jumbo",
+          "gold-stamped": "Gold Stamped", "manga panel alternate art": "Manga Alternate Art", "manga": "Manga Alternate Art",
+          "sp": "", "spr": "", "slr": "", "scr": "", "tr": "", "gdr": "", "dbr": "", "cr": "", "utr": "", "pcr": "", "pur": "",
+          "gmr": "", "esr": "", "eur": "", "ur": "", "unnumbered": "", "promo": "", "skill": "", "token": "", "asian": "Asian"}
+NUMERO = re.compile(r"\(?(?<!\w)#?[A-Za-z]{0,6}\d{1,3}[a-z]?/[A-Z]{0,3}-?\w{1,6}\)?")
+
+
+def versione(slug, testo, numero="", sigla=""):
+    """(rarità scritte nella versione, versione leggibile). "Ultra Rare | OTS Stamp" -> (["Ultra Rare"], "OTS Stamp")"""
+    rar, ver = [], []
+    for pezzo in (testo or "").replace("\xa0", " ").split("|"):
+        p = re.sub(r"\s+", " ", pezzo).strip(" ,-")
+        if nome(slug, p):
+            rar.append(p)
+            continue
+        if not re.match(r"WCD \d{4}$", p):
+            p = NUMERO.sub("", p)
+            p = re.sub(r"\bNo\.\s?\d+\w*|\bNo\.$", "", p).strip(" ,-")
+        if nome(slug, p):
+            rar.append(p)
+            continue
+        if p.lower() in UGUALI:
+            p = UGUALI[p.lower()]
+        # Resti di numerazione: "7", "SV4", "SA 019", "DL2", "V1", "©1996"
+        if (not p or p.lower() == sigla.lower() or re.fullmatch(r"©\s?\d{4}.*|V\d|[\d. ]+", p)
+                or re.fullmatch(r"[A-Za-z]{0,6}[\d.]*[A-Za-z+]{0,3}-?\s?[A-Z]{0,4}\d+[a-z]?", p) and not re.match(r"(19|20)\d\d$", p)
+                or re.sub(r"\W", "", p).lower() == re.sub(r"\W", "", numero).lower()):
+            continue
+        if p not in ver:
+            ver.append(p)
+    return rar, " · ".join(ver)
+
+
+# ---------------------------------------------------------------- voto
+
+def vota(voti, possibili=()):
+    """voti: [(nome, gruppo, rango), peso]. possibili: rarità note per quel numero di carta, appoggiano chi le nomina.
+    Restituisce (nome, True) se c'è una vincitrice, altrimenti ("A|B", False)."""
+    forti = [(v, p) for v, p in voti if v and v[1]]
+    if not forti:
+        deboli = [v for v, _ in voti if v]
+        return (deboli[0][0], True) if deboli else ("", False)
+    peso, nomi = Counter(), defaultdict(Counter)
+    for (n, g, r), p in forti:
+        peso[g] += p
+        nomi[g][n, r] += p
+    for g in {v[1] for v in possibili if v}:
+        peso[g] += 1
+        for n, gg, r in possibili:
+            if gg == g:
+                nomi[g][n, r] += 0  # ammessa, ma da sola non decide
+    ordine = peso.most_common()
+    primi = [g for g, p in ordine if p == ordine[0][1]]
+    scelti = []
+    for g in primi:
+        ammessi = {n for n, gg, _ in possibili if gg == g}
+        detti = Counter({k: p for k, p in nomi[g].items() if p})
+        if ammessi and not {n for n, _ in detti} & ammessi:
+            # Nessuno ha usato il nome preciso: se per quel numero ne esiste uno solo è lui
+            scelti += [ammessi.pop()] if len(ammessi) == 1 else sorted(ammessi)
+        else:
+            pool = {k: p for k, p in detti.items() if not ammessi or k[0] in ammessi} or detti
+            scelti.append(max(pool, key=lambda k: (k[1], pool[k]))[0])
+    return "|".join(dict.fromkeys(scelti)), len(scelti) == 1
+
+
+# ---------------------------------------------------------------- gruppi di versioni
+
+def per_esclusione(gruppi, esiti, attese):
+    """gruppi: carte con lo stesso nome nella stessa espansione. attese: {gruppo: rarità esistenti per quel numero}.
+
+    - se resta una sola carta senza prova e una sola rarità libera, è quella;
+    - se due carte hanno la stessa rarità ma sulla carta ne esistono altrettante diverse, nessuna delle due è certa.
+    """
+    for k, ids in gruppi.items():
+        poss = [n for n, _, _ in attese.get(k, ())]
+        if not poss:
+            continue
+        certe = [i for i in ids if esiti[i][1]]
+        libere = Counter(poss)
+        libere.subtract(esiti[i][0] for i in certe)
+        restano = [n for n in dict.fromkeys(poss) if libere[n] > 0]
+        aperte = [i for i in ids if not esiti[i][1]]
+        doppie = [i for i in certe if libere[esiti[i][0]] < 0]
+        if len(poss) == len(ids) and doppie and restano:
+            for i in doppie:
+                esiti[i] = ["|".join(dict.fromkeys([esiti[i][0], *restano])), False]
+        elif aperte and restano and len(ids) == len(poss):
+            for i in aperte:
+                if len(restano) == 1:
+                    esiti[i] = [restano[0], True]
+                elif not esiti[i][0] or "|" not in esiti[i][0]:
+                    esiti[i] = ["|".join(restano), False]
