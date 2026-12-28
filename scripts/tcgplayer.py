@@ -9,6 +9,7 @@ sola dagli archivi giornalieri:
 import csv
 import io
 import json
+import os
 import sys
 import time
 import zipfile
@@ -137,7 +138,7 @@ def importa(cartella):
     fatti = set(a["giorni"].tolist())
     file = [f for f in sorted(Path(cartella).glob("*.7z")) if int(f.stem.replace("-", "")) not in fatti]
     colonne = {}
-    with Pool() as p:
+    with Pool(max(1, (os.cpu_count() or 2) // 2)) as p:
         for f, prezzi in p.imap(apri, file):
             usd = [c for d, c in cambi if d <= f.stem][-1]
             colonne[int(f.stem.replace("-", ""))] = colonna(prezzi, usd)
