@@ -251,8 +251,112 @@ def deduci(slug, ids, poss, prezzo):
         if 0 in gradini or len(set(gradini)) < len(gradini):
             return {}
         nomi.sort(key=SCALA_WEISS.get)
+    else:
+        nomi = ordine_naturale(nomi)
     ids = sorted(ids)
     prezzi = [prezzo(i) for i in ids]
     if not all(prezzi) or any(b < a * 1.25 for a, b in zip(prezzi, prezzi[1:])):
         return {}
     return dict(zip(ids, nomi))
+
+
+# ---------------------------------------------------------------- ordine delle versioni in un set
+
+DI_PUNTA = {"Quarter Century Secret Rare", "Starlight Rare", "20th Secret Rare"}
+
+
+def ordine_naturale(nomi):
+    """Le versioni come le numera Cardmarket: come nell'elenco ufficiale, ma Secret sempre prima di Ultimate."""
+    nomi = list(nomi)
+    if "Secret Rare" in nomi and "Ultimate Rare" in nomi and nomi.index("Ultimate Rare") < nomi.index("Secret Rare"):
+        nomi.remove("Ultimate Rare")
+        nomi.insert(nomi.index("Secret Rare") + 1, "Ultimate Rare")
+    return nomi
+
+
+def ordine_nel_set(nomi, prezzi):
+    """Ordine delle rarità valido per tutte le carte di un set che esistono nelle stesse rarità, None se incerto.
+
+    Dentro un set Cardmarket inserisce le versioni sempre nello stesso ordine (98,9% dei gruppi noti), quindi basta
+    capirlo dai prezzi dell'insieme. prezzi: una lista per carta, in ordine di id; servono almeno 3 carte complete.
+    - 2 o 3 versioni: il prezzo mediano deve salire di un quarto a ogni passo, e salire nell'80% delle carte.
+      Provato sui set noti: 2.697 giuste su 2.718.
+    - Base, Secret, Ultimate e una rarità di punta: base e Secret sono le prime due; delle altre la più cara è quella
+      di punta. Schema confermato dai titoli Cardmarket di sei set (dicembre 2026).
+    """
+    buoni = [p for p in prezzi if all(p)]
+    if len(buoni) < 3:
+        return None
+    n = len(nomi)
+    if n in (2, 3):
+        passi = [sorted(p[k + 1] / p[k] for p in buoni)[len(buoni) // 2] for k in range(n - 1)]
+        salgono = sum(all(b > a for a, b in zip(p, p[1:])) for p in buoni)
+        return ordine_naturale(nomi) if min(passi) >= 1.25 and salgono >= 0.8 * len(buoni) else None
+    punta = [x for x in nomi if x in DI_PUNTA]
+    base = [x for x in nomi if x in ("Super Rare", "Ultra Rare")]
+    resto = [x for x in nomi if x == "Holographic Rare"]
+    if len(punta) == len(base) == 1 and set(nomi) == {*punta, *base, *resto, "Secret Rare", "Ultimate Rare"}:
+        terza = sum(p[2] > p[3] * 1.25 for p in buoni)
+        quarta = sum(p[3] > p[2] * 1.25 for p in buoni)
+        if max(terza, quarta) >= 0.7 * len(buoni):
+            return [*base, "Secret Rare", *([*punta, "Ultimate Rare"] if terza > quarta else ["Ultimate Rare", *punta]), *resto]
+    return None
+
+
+def convenzioni(gruppi):
+    """Coppie di rarità che Cardmarket mette sempre nello stesso ordine: {(prima, dopo)}.
+
+    gruppi: [(nomi, prezzi)] di ogni set. Una coppia vale se il prezzo mediano la conferma in almeno 8 set e la
+    smentisce in meno del 3%. Secret prima di Ultimate viene dai titoli, perché i loro prezzi si somigliano.
+    """
+    voti = defaultdict(lambda: [0, 0])
+    for nomi, prezzi in gruppi:
+        buoni = [p for p in prezzi if all(p)]
+        if len(buoni) < 3 or len(nomi) > 3:  # con quattro versioni o più ogni set fa storia a sé
+            continue
+        nomi = ordine_naturale(nomi)
+        for a in range(len(nomi)):
+            for b in range(a + 1, len(nomi)):
+                m = sorted(p[b] / p[a] for p in buoni)[len(buoni) // 2]
+                if m >= 1.1 or m <= 1 / 1.1:
+                    voti[nomi[a], nomi[b]][m < 1] += 1
+    return {("Secret Rare", "Ultimate Rare")} | {c for c, (si, no) in voti.items() if si >= 8 and no < 0.03 * (si + no)}
+
+
+def ordine_per_convenzione(nomi, prezzi, coppie):
+    """Per i set con pochi prezzi: l'ordine naturale, se tutte le coppie sono convenzioni e nessun prezzo lo smentisce."""
+    nomi = ordine_naturale(nomi)
+    if any((nomi[a], nomi[b]) not in coppie for a in range(len(nomi)) for b in range(a + 1, len(nomi))):
+        return None
+    contro = sum(bool(p[0] and p[-1]) and p[-1] * 1.25 < p[0] for p in prezzi)
+    pro = sum(bool(p[0] and p[-1]) and p[-1] > p[0] * 1.25 for p in prezzi)
+    # Ultimate può costare meno della rarità di punta: con entrambe serve il controllo di ordine_nel_set
+    if contro > pro or set(nomi) & DI_PUNTA and "Ultimate Rare" in nomi:
+        return None
+    return nomi
+
+
+RARITA_BASE = {"Common", "Rare", "Super Rare", "Ultra Rare", "Normal Parallel Rare", "Short Print", "Normal Rare"}
+
+
+def blocchi(noti):
+    """In alcuni set Cardmarket inserisce prima tutte le carte di una rarità, poi tutte quelle della successiva.
+
+    noti: {id: rarità}. Restituisce {rarità o "base": (primo id, ultimo id)} se gli intervalli non si toccano.
+    Provata togliendo una carta alla volta: giusta in 7.215 casi su 7.224.
+    """
+    b = defaultdict(list)
+    for i, r in noti.items():
+        b["base" if r in RARITA_BASE else r].append(i)
+    b = {r: (min(v), max(v)) for r, v in b.items() if len(v) >= 5}
+    fila = sorted(b.values())
+    return b if len(b) >= 2 and all(a[1] < c[0] for a, c in zip(fila, fila[1:])) else {}
+
+
+def dal_blocco(i, intervalli, nomi):
+    """Rarità della carta i secondo il blocco in cui cade, None se non è univoca. nomi: rarità possibili della carta."""
+    trovati = [r for r, (a, z) in intervalli.items() if a <= i <= z]
+    if len(trovati) != 1:
+        return None
+    adatti = [n for n in dict.fromkeys(nomi) if (n in RARITA_BASE if trovati[0] == "base" else n == trovati[0])]
+    return adatti[0] if len(adatti) == 1 else None

@@ -41,7 +41,7 @@ Cardmarket pubblica un solo prezzo per carta, non divide le lingue. I prezzi per
 
 `scripts/rarita.py` mette a confronto le fonti legate a ogni carta: CardTrader e TCGdex (che indicano l'id Cardmarket), Scryfall (Magic, stesso id), TCGplayer (tramite l'id fornito da CardTrader) e YAML Yugi (rarità esistenti per ogni numero). Vince la maggioranza. Se le fonti si contraddicono, o nessuna indica quella precisa carta, la pagina elenca le possibilità con "da verificare". Per vederle tutte basta scrivere "da verificare" nella ricerca.
 
-"Probabile" segna le rarità ricavate dall'ordine delle versioni e dal prezzo (Yu-Gi-Oh! e Weiss Schwarz): Cardmarket numera V.1, V.2... dalla più comune alla più rara. Si usa solo se anche il prezzo sale nettamente a ogni versione.
+"Probabile" segna le rarità ricavate e non dichiarate da una fonte per quella precisa carta. Cardmarket numera le versioni (V.1, V.2...) nello stesso ordine in tutto un set: l'ordine si legge in `dati/catalogo/ordini.json` o si ricava dai prezzi dell'insieme del set. Per i Pokémon valgono invece le ristampe della stessa carta su cui le edizioni concordano. Ogni regola è stata provata sulle carte già note, i risultati sono scritti nel codice.
 
 Una carta controllata di persona su Cardmarket si può confermare in `dati/catalogo/verificate.json`, con l'id che compare nell'indirizzo `idProduct=`:
 
