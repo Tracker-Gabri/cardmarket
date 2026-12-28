@@ -325,10 +325,15 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex):
         for i in ids:
             if len(ids) > 1 and uguali[esiti[i][0], dati[i]["ver"], coda(dati[i]["num"])] > 1:
                 dati[i]["vercerta"] = False
+    # {"id Cardmarket": ["rarità", "versione"]}, la versione si può omettere
+    viste = json.loads((CATALOGO / "verificate.json").read_text(encoding="utf-8"))
     for i, c in dati.items():
         c["rar"], c["certa"] = esiti[i]
         b = ct["carte"].get(str(i))
         tipo = ct["rar"][b[0][2]] if b else ""
+        if str(i) in viste:  # controllata a mano su Cardmarket
+            c["rar"], c["ver"], c["certa"], c["vercerta"] = *(viste[str(i)] + [c["ver"]])[:2], True, True
+            continue
         if not c["ver"] and tipo in ("Promo", "Alternate Art") and c["rar"] != "Promo":
             c["ver"] = tipo
         if c["rar"] == rarita.SENZA and c["fissa"]:

@@ -160,7 +160,7 @@ const lingua={EN:"",JP:"giapponese",ALT:"altra edizione","?":"lingua da verifica
 const setDi=e=>nomeEsp(e)+(e[2]&&e[1]?` (${e[2]})`:"")+(lingua[e[3]]?`, ${lingua[e[3]]}`:"");
 
 function filtra(){
-  const parole=nor($("cerca").value).split(/\s+/).filter(Boolean),min=parseFloat($("min").value)||0,max=parseFloat($("max").value)||Infinity;
+  const testo=nor($("cerca").value),dubbie=/\bda verificare\b/.test(testo),parole=testo.replace(/\bda verificare\b/," ").split(/\s+/).filter(Boolean),min=parseFloat($("min").value)||0,max=parseFloat($("max").value)||Infinity;
   const [eg,ei]=$("esp").value.split(":"),ord=$("ordine").value,out=[];
   SLUG.forEach((s,g)=>{
     const d=D[s];if(!d||(gioco!=="tutti"&&gioco!==s)||(eg&&eg!==s))return;
@@ -169,6 +169,7 @@ function filtra(){
     for(let i=0;i<d.id.length;i++){
       if(e0>=0&&d.e[i]!==e0)continue;
       const v=d.val[i]||d.low[i];if(v<min||v>max||(max<Infinity&&!v))continue;
+      if(dubbie&&!(d.q[i]&3))continue;
       if(soloPref&&!pref.has(s+":"+d.id[i]))continue;
       let ok=true;
       for(let p=0;ok&&p<parole.length;p++)ok=inN[p][d.n[i]]||inE[p][d.e[i]]||inR[p][d.r[i]]||inV[p][d.ver[i]]||d.num[i].toLowerCase().includes(parole[p]);

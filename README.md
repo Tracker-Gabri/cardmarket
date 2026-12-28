@@ -11,7 +11,8 @@ Pagina web con tutte le carte singole di Pokémon, Yu-Gi-Oh!, Dragon Ball e One 
 | Sito | Come | Serve una chiave? |
 |---|---|---|
 | Cardmarket | Listino pubblico giornaliero, tutte le carte | No |
-| CardTrader | API ufficiale, offerta più bassa, aggiornamento a rotazione | Sì, `CARDTRADER_TOKEN` |
+| CardTrader | API ufficiale, offerta più bassa, aggiornamento a rotazione; edizione inglese e giapponese separate | Sì, `CARDTRADER_TOKEN` |
+| TCGplayer (USA) | Prezzo di mercato da tcgcsv.com, convertito in euro, solo nel grafico | No |
 | eBay | API ufficiale, mediana degli annunci Compralo Subito su ebay.it, dalle carte di maggior valore; escluse quelle con più versioni (V.1, V.2), che la ricerca non distingue | Sì, `EBAY_CLIENT_ID` e `EBAY_CLIENT_SECRET` |
 | Mercari JP | Nessuna API pubblica: link alla ricerca già in giapponese e prezzo in yen da scrivere a mano | No |
 
@@ -26,6 +27,18 @@ Su GitHub: **Settings → Secrets and variables → Actions → New repository s
 
 Poi **Actions → Aggiorna prezzi → Run workflow**.
 
+## Rarità e versioni
+
+`scripts/rarita.py` mette a confronto le fonti legate a ogni carta: CardTrader e TCGdex (che indicano l'id Cardmarket), TCGplayer (tramite l'id fornito da CardTrader) e YAML Yugi (rarità esistenti per ogni numero). Vince la maggioranza. Se le fonti si contraddicono, o nessuna indica quella precisa carta, la pagina elenca le possibilità con "da verificare". Per vederle tutte basta scrivere "da verificare" nella ricerca.
+
+Una carta controllata di persona su Cardmarket si può confermare in `dati/catalogo/verificate.json`, con l'id che compare nell'indirizzo `idProduct=`:
+
+```
+{"123456": ["Ultra Rare"], "123457": ["Super Rare", "Alternate Art"]}
+```
+
+`scripts/dettagli.py` (workflow "Dettagli carte", ogni lunedì) scarica i dati CardTrader, poi `scripts/catalogo.py` ricostruisce il catalogo.
+
 ## Aggiornamento
 
 `.github/workflows/aggiorna.yml` gira ogni mattina, rigenera i prezzi e pubblica la pagina con GitHub Pages (**Settings → Pages → Source: GitHub Actions**). Il lunedì aggiorna anche il catalogo delle espansioni.
@@ -33,6 +46,8 @@ Poi **Actions → Aggiorna prezzi → Run workflow**.
 ## Andamento dei prezzi
 
 La scheda di ogni carta mostra un grafico con i prezzi dei vari siti nel tempo. `scripts/storico.py` salva un valore al giorno per 90 giorni, poi uno a settimana. L'archivio sta nel ramo `storico`: **non cancellarlo**, i giorni passati non si possono riscaricare.
+
+La linea TCGplayer parte da febbraio 2024, un valore a settimana, e segue sempre la stessa finitura di ogni prodotto (normale, holo, 1ª edizione...).
 
 I listini Cardmarket di Pokémon precedenti al 28 dicembre 2026 (e due di Yu-Gi-Oh!) vengono dall'Internet Archive. I prezzi Mercari scritti a mano restano sul dispositivo.
 
@@ -52,7 +67,8 @@ python -m http.server 8765 -d site
 
 ## Limiti noti
 
-- I file pubblici di Cardmarket non contengono il nome delle espansioni, la rarità o le foto: sono abbinati in automatico e possono essere imprecisi.
+- I file pubblici di Cardmarket non contengono il nome delle espansioni, la rarità o le foto. Nomi e foto sono abbinati in automatico e possono essere imprecisi.
+- CardTrader non ha molte edizioni giapponesi di Yu-Gi-Oh!: quando un numero esiste in più rarità restano "da verificare".
 - Il prezzo "da" di Cardmarket comprende ogni lingua e condizione.
 - Dragon Ball comprende Super Masters e Fusion World; le serie più vecchie (Carddass, Panini) non sono nel listino.
 
