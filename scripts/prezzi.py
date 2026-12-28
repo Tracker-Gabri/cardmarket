@@ -1,0 +1,218 @@
+"""Scarica i prezzi del giorno e genera i file letti dalla pagina (site/dati/*.json).
+
+Cardmarket: listino pubblico, sempre. CardTrader ed eBay: solo se ci sono le credenziali
+nelle variabili CARDTRADER_TOKEN e EBAY_CLIENT_ID / EBAY_CLIENT_SECRET.
+"""
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from statistics import median
+
+from comune import CATALOGO, GIOCHI, SITO, cardmarket, codice, pulisci, scarica, scarica_json, scrivi
+
+STATO = CATALOGO.parent / "stato"  # prezzi CardTrader/eBay già raccolti, riusati tra un giro e l'altro
+MINUTI_CARDTRADER = 100
+EBAY_CHIAMATE = int(os.environ.get("EBAY_CHIAMATE") or 4500)
+
+
+def oggi():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def carica(p, vuoto):
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else vuoto
+
+
+def cambi():
+    x = scarica("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml").decode()
+    v = dict(re.findall(r"currency='([A-Z]{3})' rate='([\d.]+)'", x))
+    return {"data": re.search(r"time='([\d-]+)'", x)[1], "JPY": float(v["JPY"]), "USD": float(v["USD"])}
+
+
+# ------------------------------------------------------------ CardTrader
+
+def cardtrader(token, cambio):
+    """Prezzo minimo CardTrader per idProduct Cardmarket, un'espansione al secondo."""
+    api = "https://api.cardtrader.com/api/v2"
+    h = {"Authorization": f"Bearer {token}"}
+    p = STATO / "cardtrader.json"
+    stato = carica(p, {"esp": {}, "prezzi": {}})
+    ids = {4, 5, 9, 15}  # Yu-Gi-Oh!, Pokémon, Dragon Ball Super, One Piece
+    stato.setdefault("nomi", {})
+    stato.setdefault("set", {})
+    esp = [e for e in scarica_json(f"{api}/expansions", headers=h) if e["game_id"] in ids]
+    esp.sort(key=lambda e: stato["esp"].get(str(e["id"]), ""))  # prima le meno aggiornate
+    fine = time.time() + MINUTI_CARDTRADER * 60
+    fatte = errori = 0
+    for e in esp:
+        if time.time() > fine:
+            break
+        try:
+            schede = scarica_json(f"{api}/blueprints/export?expansion_id={e['id']}", headers=h)
+            offerte = scarica_json(f"{api}/marketplace/products?expansion_id={e['id']}", headers=h)
+        except RuntimeError as err:
+            errori += 1
+            print("  CardTrader:", err)
+            if errori > 20:
+                break
+            continue
+        for b in schede:
+            cm = b.get("card_market_ids") or b.get("card_market_id") or []
+            cm = cm if isinstance(cm, list) else [cm]
+            valori = []
+            for o in offerte.get(str(b["id"]), []):
+                pr = o.get("price") or {"cents": o.get("price_cents"), "currency": o.get("price_currency")}
+                if pr.get("cents") and not o.get("on_vacation"):
+                    tasso = {"EUR": 1, "USD": cambio["USD"]}.get(pr["currency"])
+                    if tasso:
+                        valori.append(pr["cents"] / 100 / tasso)
+            for i in cm:
+                stato["set"][str(i)] = e["id"]
+                if valori:
+                    stato["prezzi"][str(i)] = [round(min(valori), 2), b["id"]]
+                else:
+                    stato["prezzi"].pop(str(i), None)
+        stato["esp"][str(e["id"])] = datetime.now(timezone.utc).isoformat(timespec="minutes")
+        stato["nomi"][str(e["id"])] = [e["name"], (e.get("code") or "").upper()]
+        fatte += 1
+        time.sleep(1.05)
+    scrivi(p, stato)
+    print(f"CardTrader: {fatte}/{len(esp)} espansioni, {len(stato['prezzi'])} prezzi")
+
+
+# ------------------------------------------------------------ eBay
+
+SCARTA = re.compile(r"proxy|orica|custom|replica|fake|fan ?art|lotto|\blot\b|bundle|digital|\bpsa\b|\bbgs\b|\bcgc\b|gradat|graded|metal|metallo|sleeve|playmat", re.I)
+
+
+def ebay(cid, segreto, candidati):
+    """Mediana degli annunci Compralo Subito su ebay.it, per le carte di maggior valore."""
+    aut = base64.b64encode(f"{cid}:{segreto}".encode()).decode()
+    tok = scarica_json("https://api.ebay.com/identity/v1/oauth2/token",
+                       headers={"Authorization": f"Basic {aut}", "Content-Type": "application/x-www-form-urlencoded"},
+                       dati=b"grant_type=client_credentials&scope=https%3A%2F%2Fapi.ebay.com%2Foauth%2Fapi_scope")["access_token"]
+    h = {"Authorization": f"Bearer {tok}", "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT"}
+    p = STATO / "ebay.json"
+    stato = carica(p, {})
+    # Prima le carte mai cercate (in ordine di valore), poi quelle controllate da più tempo
+    candidati.sort(key=lambda c: (stato.get(str(c[0]), [0, 0, ""])[2], -c[2]))
+    errori = 0
+    for i, testo, _ in candidati[:EBAY_CHIAMATE]:
+        q = urllib.parse.urlencode({"q": testo[:100], "limit": 50, "filter": "buyingOptions:{FIXED_PRICE},priceCurrency:EUR"})
+        try:
+            r = scarica_json(f"https://api.ebay.com/buy/browse/v1/item_summary/search?{q}", tentativi=2, headers=h)
+        except RuntimeError as e:
+            errori += 1
+            if errori > 10:
+                print("  eBay interrotto:", e)
+                break
+            continue
+        v = [float(a["price"]["value"]) for a in r.get("itemSummaries", [])
+             if a.get("price", {}).get("currency") == "EUR" and not SCARTA.search(a.get("title", ""))]
+        stato[str(i)] = [round(median(v), 2) if v else 0, len(v), oggi()]
+    scrivi(p, stato)
+    print(f"eBay: {sum(1 for v in stato.values() if v[0])} carte con prezzo")
+
+
+# ------------------------------------------------------------ file per la pagina
+
+def gioco(slug, stato_ct, eb, candidati):
+    conf = GIOCHI[slug]
+    ct = stato_ct["prezzi"]
+    cat = json.loads((CATALOGO / f"{slug}.json").read_text(encoding="utf-8"))
+    prodotti, _ = cardmarket("prodotti", conf["cm"])
+    listino, creato = cardmarket("prezzi", conf["cm"])
+    listino = {x["idProduct"]: x for x in listino}
+    if len(prodotti) < 1000 or len(listino) < 1000:
+        raise RuntimeError(f"{slug}: listino Cardmarket incompleto, mantengo il precedente")
+
+    gemelle = defaultdict(list)
+    for p in prodotti:
+        gemelle[(p["idExpansion"], p["name"])].append(p["idProduct"])
+    versione = {i: n for ids in gemelle.values() if len(ids) > 1 for n, i in enumerate(sorted(ids), 1)}
+
+    # Le espansioni senza nome prendono quello di CardTrader, se la maggioranza delle carte concorda
+    voti = defaultdict(Counter)
+    for p in prodotti:
+        voti[p["idExpansion"]][stato_ct.get("set", {}).get(str(p["idProduct"]))] += 1
+    for e, v in voti.items():
+        info = cat["esp"].get(str(e))
+        s, n = v.most_common(1)[0]
+        if info and not info[0] and s and n > sum(v.values()) / 2:
+            info[0], info[1] = stato_ct["nomi"][str(s)][0], info[1] or stato_ct["nomi"][str(s)][1]
+
+    nomi, ja, esp, rar = {}, [], {}, {"": 0}
+    col = {k: [] for k in ("id", "n", "e", "num", "r", "v", "img", "low", "tr", "a30", "ct", "ctb", "eb")}
+    prodotti.sort(key=lambda p: p["idProduct"])
+    for p in prodotti:
+        i = p["idProduct"]
+        c = cat["carte"].get(str(i)) or ["", "", 0, ""]
+        nome = pulisci(p["name"])
+        if nome not in nomi:
+            nomi[nome] = len(nomi)
+            ja.append(c[3])
+        elif c[3] and not ja[nomi[nome]]:
+            ja[nomi[nome]] = c[3]
+        e = p["idExpansion"]
+        if e not in esp:
+            esp[e] = [len(esp), [e] + (cat["esp"].get(str(e)) or ["", "", "", p["dateAdded"][:10]])]
+        l = listino.get(i, {})
+        # Alcune carte esistono solo in versione foil/reverse: si usa quel prezzo
+        s = "" if l.get("trend") or l.get("low") else ("-holo" if "low-holo" in l else "-foil")
+        ctp = ct.get(str(i)) or [0, 0]
+        num = codice(p["name"]) or c[0]
+        riga = {"id": i, "n": nomi[nome], "e": esp[e][0], "num": num, "r": rar.setdefault(c[1], len(rar)),
+                "v": versione.get(i, 0), "img": c[2], "low": l.get("low" + s) or 0, "tr": l.get("trend" + s) or 0,
+                "a30": l.get("avg30" + s) or 0, "ct": ctp[0], "ctb": ctp[1], "eb": (eb.get(str(i)) or [0])[0]}
+        for k, v in riga.items():
+            col[k].append(v)
+        # eBay non distingue le versioni (V.1, V.2) della stessa carta: si cercano solo quelle univoche
+        if riga["tr"] >= 5 and not riga["v"]:
+            candidati.append((i, " ".join(x for x in (re.sub(r"\s*\[.*?\]|//.*", "", nome), num) if x), riga["tr"]))
+    for k in ("ct", "ctb", "eb"):
+        if not any(col[k]):
+            col[k] = []
+    # Id come differenze: il file si comprime molto meglio
+    col["id"] = [b - a for a, b in zip([0] + col["id"], col["id"])]
+    scrivi(SITO / f"{slug}.json", {"nomi": list(nomi), "ja": ja, "esp": [x[1] for x in esp.values()], "rar": list(rar), **col})
+    prezzate = sum(1 for a, b in zip(col["low"], col["tr"]) if a or b)
+    print(f"{slug}: {len(prodotti)} carte, {prezzate} con prezzo Cardmarket")
+    return {"nome": conf["nome"], "carte": len(prodotti), "prezzate": prezzate, "aggiornato": creato,
+            "ct": sum(1 for x in col["ct"] if x), "eb": sum(1 for x in col["eb"] if x)}
+
+
+def tutti():
+    ct = carica(STATO / "cardtrader.json", {"prezzi": {}})
+    eb = carica(STATO / "ebay.json", {})
+    candidati = []
+    return {s: gioco(s, ct, eb, candidati) for s in GIOCHI}, candidati
+
+
+def main():
+    cambio = cambi()
+    token = os.environ.get("CARDTRADER_TOKEN")
+    chiavi = os.environ.get("EBAY_CLIENT_ID"), os.environ.get("EBAY_CLIENT_SECRET")
+    # Un problema con CardTrader o eBay non deve fermare i prezzi Cardmarket
+    if token:
+        try:
+            cardtrader(token, cambio)
+        except Exception as e:
+            print(f"::warning::CardTrader non aggiornato: {e}")
+    info, candidati = tutti()
+    if all(chiavi):
+        try:
+            ebay(*chiavi, candidati)
+            info, _ = tutti()
+        except Exception as e:
+            print(f"::warning::eBay non aggiornato: {e}")
+    scrivi(SITO / "info.json", {"giochi": info, "cambio": cambio, "generato": datetime.now(timezone.utc).isoformat(timespec="minutes")})
+
+
+if __name__ == "__main__":
+    sys.exit(main())

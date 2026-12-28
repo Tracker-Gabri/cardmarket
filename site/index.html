@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Listino Carte</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='7' width='16' height='22' rx='2.5' fill='%2393a4b5' transform='rotate(-10 12 18)'/%3E%3Crect x='11' y='4' width='16' height='22' rx='2.5' fill='%231f45c9'/%3E%3C/svg%3E">
+<style>
+:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;
+--col:minmax(0,1fr) repeat(4,132px) 44px}
+@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--blu)}
+:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+.largo{max-width:1280px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+header .largo{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;padding-top:20px;padding-bottom:14px}
+h1{font-size:26px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.02em}
+#stato{color:var(--tenue);font-size:13.5px}
+#barra{position:sticky;top:0;z-index:5;background:var(--fondo);border-bottom:1px solid var(--linea)}
+#barra .largo{display:grid;gap:10px;padding-top:8px;padding-bottom:10px}
+#giochi{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+#giochi button{flex:none;border:1px solid var(--linea);background:var(--carta);border-radius:8px;padding:8px 13px;min-height:40px;font-weight:600}
+#giochi button[aria-pressed=true]{background:var(--blu);color:var(--blu-testo);border-color:var(--blu)}
+#filtri{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.6fr) auto auto auto;gap:8px}
+#filtri input,#filtri select,#filtri button,.campo{border:1px solid var(--linea);background:var(--carta);border-radius:8px;padding:8px 11px;min-height:42px;width:100%;min-width:0}
+#filtri button{width:auto;white-space:nowrap}
+#filtri button[aria-pressed=true]{border-color:var(--blu);color:var(--blu);font-weight:650}
+.prezzi-min{display:flex;gap:6px}.prezzi-min input{width:86px!important}
+#conta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--tenue);font-size:13.5px;padding-top:12px;padding-bottom:8px}
+#testa{display:grid;grid-template-columns:var(--col);gap:0 12px;padding:0 14px 6px;color:var(--tenue);font-size:13px;font-weight:600}
+#testa span:nth-child(n+2){text-align:right}
+#lista{list-style:none;margin:0;padding:0;border-top:1px solid var(--linea)}
+.riga{display:grid;grid-template-columns:var(--col);gap:0 12px;align-items:center;background:var(--carta);border-bottom:1px solid var(--linea);padding:8px 14px;content-visibility:auto;contain-intrinsic-size:auto 85px}
+.chi{display:flex;gap:13px;align-items:center;min-width:0;border:0;background:none;text-align:left;padding:0}
+.foto{flex:none;width:49px;height:68px;border-radius:4px;background:var(--fondo);overflow:hidden;display:grid;place-items:center;color:var(--tenue);font-size:11px}
+.foto img{width:100%;height:100%;object-fit:contain;display:block}
+.dati{min-width:0;display:block}
+.nome{display:block;font-weight:650;overflow-wrap:anywhere}
+.nome small{font-weight:400;color:var(--tenue);font-size:13px}
+.set{display:block;color:var(--tenue);font-size:13px;overflow-wrap:anywhere}
+.p{display:block;text-align:right;text-decoration:none;color:var(--testo);border-radius:6px;padding:6px 8px;margin-right:-8px;font-variant-numeric:tabular-nums;min-width:0}
+.p:hover{background:var(--fondo)}
+.p b{display:block;font-size:16px;font-weight:650;white-space:nowrap}
+.p i{display:block;font-style:normal;font-size:12.5px;color:var(--tenue);white-space:nowrap}
+.p .sito{display:none}
+.p.vuoto b{font-size:14px;font-weight:500;color:var(--blu)}
+.p.meno{background:var(--meno-fondo)}.p.meno b,.p.meno i{color:var(--meno)}
+.stella{border:0;background:none;width:44px;height:44px;border-radius:8px;font-size:22px;line-height:1;color:var(--tenue)}
+.stella[aria-pressed=true]{color:#d38a00}
+.vuota{background:var(--carta);padding:44px 20px;text-align:center;color:var(--tenue)}
+#altre{display:block;margin:18px auto;border:1px solid var(--linea);background:var(--carta);border-radius:8px;padding:11px 20px;font-weight:600}
+footer{color:var(--tenue);font-size:13px;padding-top:10px;padding-bottom:40px}
+footer p{max-width:78ch;margin:0 0 8px}
+dialog{border:0;border-radius:14px;padding:0;background:var(--carta);color:var(--testo);width:min(860px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgb(8 14 20/.6)}
+.scheda{display:grid;grid-template-columns:260px minmax(0,1fr);gap:26px;padding:24px}
+.scheda figure{margin:0}.scheda figure .foto{width:100%;height:auto;aspect-ratio:63/88;border-radius:10px;font-size:14px;text-align:center}
+.scheda figcaption{font-size:12.5px;color:var(--tenue);margin-top:6px}
+.scheda h2{margin:0 44px 4px 0;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.chiudi{position:absolute;top:14px;right:14px;width:42px;height:42px;border:0;border-radius:8px;background:var(--fondo);font-size:20px}
+.scheda table{width:100%;border-collapse:collapse;margin:16px 0}
+.scheda th,.scheda td{padding:10px 0;border-top:1px solid var(--linea);text-align:left;vertical-align:top}
+.scheda th{font-weight:650;width:104px;padding-right:10px}
+.scheda td:last-child{text-align:right;white-space:nowrap}
+.scheda td b{font-size:17px;font-variant-numeric:tabular-nums}
+.scheda td small{display:block;color:var(--tenue);font-size:13px}
+.yen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.yen input{width:120px}
+.azione{border:1px solid var(--linea);background:var(--carta);border-radius:8px;padding:9px 14px;min-height:42px;font-weight:600}
+#avviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--testo);color:var(--carta);padding:11px 18px;border-radius:8px;z-index:20;max-width:calc(100vw - 32px)}
+@media(max-width:900px){
+ #filtri{grid-template-columns:repeat(2,minmax(0,1fr))}#cerca{grid-column:1/-1}.prezzi-min input{width:50%!important}#filtri button{width:100%}
+ #barra{position:static}#testa{display:none}
+ .riga{grid-template-columns:repeat(4,minmax(0,1fr)) ;gap:8px 6px;padding:12px;contain-intrinsic-size:auto 150px;position:relative}
+ .chi{grid-column:1/-1;padding-right:44px}.stella{position:absolute;top:8px;right:4px}
+ .p{text-align:left;margin:0;align-self:stretch;padding:6px 7px;background:var(--fondo)}.p .sito{display:block;font-size:11.5px;color:var(--tenue);white-space:nowrap}.p b{font-size:14.5px}.p.vuoto b{font-size:13.5px}.p i{font-size:11.5px}
+}
+@media(max-width:420px){.riga{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.scheda{grid-template-columns:1fr;padding:18px;gap:16px}.scheda figure{width:170px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header><div class="largo"><h1>Listino Carte</h1><div id="stato" role="status">Carico i listini…</div></div></header>
+<div id="barra"><div class="largo">
+ <div id="giochi" role="group" aria-label="Gioco"></div>
+ <div id="filtri">
+  <input id="cerca" type="search" placeholder="Nome, codice o espansione" aria-label="Cerca una carta" autocomplete="off">
+  <select id="esp" aria-label="Espansione"><option value="">Tutte le espansioni</option></select>
+  <span class="prezzi-min"><input id="min" type="number" min="0" step="any" inputmode="decimal" placeholder="Da €" aria-label="Prezzo minimo in euro"><input id="max" type="number" min="0" step="any" inputmode="decimal" placeholder="A €" aria-label="Prezzo massimo in euro"></span>
+  <select id="ordine" aria-label="Ordina per"><option value="caro">Valore più alto</option><option value="basso">Valore più basso</option><option value="nome">Nome A–Z</option><option value="nuove">Ultime inserite</option></select>
+  <button id="solo" type="button" aria-pressed="false">★ Preferite</button>
+ </div>
+</div></div>
+<main class="largo">
+ <div id="conta"><span id="quante"></span><span id="cambio"></span></div>
+ <div id="testa" aria-hidden="true"><span>Carta</span><span>Cardmarket</span><span>CardTrader</span><span>eBay</span><span>Mercari JP</span></div>
+ <ul id="lista"></ul>
+ <button id="altre" type="button" hidden>Mostra altre carte</button>
+</main>
+<footer class="largo">
+ <p><button class="azione" id="porta" type="button">Copia preferite su un altro dispositivo</button></p>
+ <p>L'ordine per valore usa la tendenza di vendita Cardmarket; le carte con soli annunci e nessuna vendita recente sono in fondo. In verde il prezzo più basso tra quelli disponibili. Cardmarket: offerta più bassa in qualsiasi lingua e condizione, con la tendenza sotto. CardTrader: offerta più bassa. eBay: valore mediano degli annunci Compralo Subito, non delle vendite. Mercari: prezzo in yen che inserisci tu, convertito al cambio BCE. Spedizione, dogana e commissioni sono escluse.</p>
+ <p>Dati: listini pubblici Cardmarket, <a href="https://tcgdex.dev">TCGdex</a>, <a href="https://tcgcsv.com">TCGCSV</a>, <a href="https://github.com/DawnbrandBots/yaml-yugi">YAML Yugi</a>, <a href="https://pokeapi.co">PokéAPI</a>. Alcuni nomi di espansione, lingue e immagini sono abbinati in automatico e possono essere imprecisi. Sito non affiliato ai marchi citati.</p>
+</footer>
+<dialog id="scheda" aria-labelledby="titolo"></dialog>
+<div id="avviso" role="status" hidden></div>
+<script>
+"use strict";
+const G={pokemon:{n:"Pokémon",cm:"Pokemon",ct:"pokemon/categories/pokemon-singles",ja:"ポケモンカード"},yugioh:{n:"Yu-Gi-Oh!",cm:"YuGiOh",ct:"yu-gi-oh/categories/yu-gi-oh-singles",ja:"遊戯王"},dragonball:{n:"Dragon Ball",cm:"DragonBallSuper",ct:"dragon-ball-super/categories/dragon-ball-super-singles",ja:"ドラゴンボール"},onepiece:{n:"One Piece",cm:"OnePiece",ct:"one-piece/categories/one-piece-single-card",ja:"ワンピースカード"}};
+const SLUG=Object.keys(G),PASSO=1e6,PAGINA=60;
+const $=s=>document.getElementById(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const nor=s=>s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const fe=new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}),fi=new Intl.NumberFormat("it-IT"),euro=v=>fe.format(v);
+const leggi=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch{return v}};
+const salva=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{avvisa("Il browser non permette di salvare su questo dispositivo")}};
+// Preferite e prezzi Mercari: chiave "gioco:idCardmarket"
+let pref=new Set(leggi("preferite",[])),yen=leggi("yen",{});
+let D={},info=null,gioco=leggi("gioco","tutti"),ris=[],mostrate=0,soloPref=false,giro=0;
+if(gioco!=="tutti"&&!G[gioco])gioco="tutti";
+
+let tAvviso;function avvisa(t){const a=$("avviso");a.textContent=t;a.hidden=false;clearTimeout(tAvviso);tAvviso=setTimeout(()=>a.hidden=true,4000)}
+
+const attese={};
+function carica(s){return attese[s]??=fetch(`dati/${s}.json?v=${encodeURIComponent(info.generato)}`).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(d=>{
+  let id=0;d.id=d.id.map(x=>id+=x);
+  d.kn=d.nomi.map((n,i)=>nor(n+" "+d.ja[i]));
+  d.ke=d.esp.map(e=>nor(e[1]+" "+e[2]));
+  // Valore di mercato: tendenza o media delle vendite. Un annuncio mai venduto non conta come valore
+  d.val=d.tr.map((t,i)=>t||d.a30[i]);
+  return D[s]=d}).catch(e=>{delete attese[s];throw e})}
+
+const dove=c=>{const s=SLUG[Math.floor(c/PASSO)],i=c%PASSO;return{s,i,d:D[s],k:s+":"+D[s].id[i]}};
+const nomeEsp=e=>e[1]||(e[2]?`Serie ${e[2]}`:`Raccolta Cardmarket ${e[0]}`)+(!e[1]&&e[4]?` del ${e[4].slice(0,4)}`:"");
+const lingua={EN:"",JP:"giapponese",ALT:"altra edizione","?":"lingua da verificare","":""};
+const setDi=e=>nomeEsp(e)+(e[2]&&e[1]?` (${e[2]})`:"")+(lingua[e[3]]?`, ${lingua[e[3]]}`:"");
+
+function filtra(){
+  const parole=nor($("cerca").value).split(/\s+/).filter(Boolean),min=parseFloat($("min").value)||0,max=parseFloat($("max").value)||Infinity;
+  const [eg,ei]=$("esp").value.split(":"),ord=$("ordine").value,out=[];
+  SLUG.forEach((s,g)=>{
+    const d=D[s];if(!d||(gioco!=="tutti"&&gioco!==s)||(eg&&eg!==s))return;
+    const e0=ei===undefined?-1:+ei;
+    const inN=parole.map(p=>d.kn.map(n=>n.includes(p))),inE=parole.map(p=>d.ke.map(n=>n.includes(p)));
+    for(let i=0;i<d.id.length;i++){
+      if(e0>=0&&d.e[i]!==e0)continue;
+      const v=d.val[i]||d.low[i];if(v<min||v>max||(max<Infinity&&!v))continue;
+      if(soloPref&&!pref.has(s+":"+d.id[i]))continue;
+      let ok=true;
+      for(let p=0;ok&&p<parole.length;p++)ok=inN[p][d.n[i]]||inE[p][d.e[i]]||d.num[i].toLowerCase().includes(parole[p]);
+      if(ok)out.push(g*PASSO+i);
+    }});
+  const v=c=>D[SLUG[Math.floor(c/PASSO)]].val[c%PASSO];
+  const da=c=>D[SLUG[Math.floor(c/PASSO)]].low[c%PASSO];
+  if(ord==="caro")out.sort((a,b)=>v(b)-v(a)||da(b)-da(a));
+  else if(ord==="basso")out.sort((a,b)=>(v(a)||1e9)-(v(b)||1e9));
+  else if(ord==="nuove"){const n=c=>D[SLUG[Math.floor(c/PASSO)]].id[c%PASSO];out.sort((a,b)=>n(b)-n(a))}
+  else{const rango={};SLUG.forEach(s=>{if(D[s])D[s].kn.forEach(n=>rango[n]=0)});Object.keys(rango).sort().forEach((n,i)=>rango[n]=i);
+    const n=c=>{const d=D[SLUG[Math.floor(c/PASSO)]];return rango[d.kn[d.n[c%PASSO]]]};out.sort((a,b)=>n(a)-n(b))}
+  ris=out;mostrate=0;$("lista").innerHTML="";
+  $("quante").textContent=ris.length===1?"1 carta":fi.format(ris.length)+" carte";
+  if(!ris.length)$("lista").innerHTML=`<li class="vuota">${soloPref&&!pref.size?"Non hai ancora preferite: tocca la stella accanto a una carta per seguirla qui.":"Nessuna carta corrisponde ai filtri. Prova con meno parole o togli i limiti di prezzo."}</li>`;
+  aggiungi();
+}
+
+function prezzi(o){
+  const{s,i,d,k}=o,q=ricerche(o),y=yen[k]||0;
+  const l=[{sito:"Cardmarket",v:d.low[i],sotto:d.tr[i]?"tend. "+euro(d.tr[i]):d.low[i]?"solo annuncio":"",url:q.cm},
+    {sito:"CardTrader",v:d.ct[i]||0,sotto:"",url:q.ct},
+    {sito:"eBay",v:d.eb[i]||0,sotto:"mediana",url:q.eb},
+    {sito:"Mercari JP",v:y&&info.cambio?y/info.cambio.JPY:0,sotto:"¥ "+fi.format(y),url:q.me}];
+  if(!l[0].v&&d.tr[i]){l[0].v=d.tr[i];l[0].sotto="tendenza"}
+  const con=l.filter(x=>x.v);if(con.length>1)con.reduce((a,b)=>b.v<a.v?b:a).meno=true;
+  return l;
+}
+function ricerche({s,i,d}){
+  const nome=d.nomi[d.n[i]].replace(/\s*\[.*?\]/g,"").replace(/ \/\/ .*/,""),num=d.num[i],ja=d.ja[d.n[i]],jp=d.esp[d.e[i]][3]==="JP",u=encodeURIComponent;
+  const cod=/^[A-Z0-9]+-[A-Z0-9]+$/.test(num);
+  // Su Mercari si cerca il codice, se la carta ne ha uno valido anche in Giappone; altrimenti il nome giapponese
+  const qm=(s==="onepiece"||s==="dragonball")?(cod?num:nome)+" "+G[s].ja:(ja||nome)+" "+(jp&&num?num:G[s].ja);
+  const testo=nome+(num?" "+num:"");
+  return{cm:`https://www.cardmarket.com/it/${G[s].cm}/Products?idProduct=${d.id[i]}`,
+    ct:d.ctb[i]?`https://www.cardtrader.com/it-IT/cards/${d.ctb[i]}`:`https://www.cardtrader.com/it-IT/games/${G[s].ct}/blueprints_search?${u("blueprints_search[name_en_or_name_it_or_version_cont]")}=${u(nome)}`,
+    eb:`https://www.ebay.it/sch/i.html?_nkw=${u(testo)}&LH_BIN=1`,ebv:`https://www.ebay.it/sch/i.html?_nkw=${u(testo)}&LH_Sold=1&LH_Complete=1`,
+    me:`https://jp.mercari.com/search?keyword=${u(qm)}&status=on_sale`,mev:`https://jp.mercari.com/search?keyword=${u(qm)}&status=sold_out`};
+}
+const immagine=(d,i,g)=>d.img[i]?`<img loading="lazy" decoding="async" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/${Math.abs(d.img[i])}_${g}.jpg">`:"senza foto";
+function titolo(d,i){const[,a,b]=d.nomi[d.n[i]].match(/^(.*?)(?:\s*\[(.*)\])?$/)||[0,d.nomi[d.n[i]],""];return esc(a||d.nomi[d.n[i]])+(d.v[i]?` <small>V.${d.v[i]}</small>`:"")+(b?` <small>${esc(b)}</small>`:"")}
+
+function riga(c){
+  const o=dove(c),{d,i,k}=o,e=d.esp[d.e[i]],si=pref.has(k);
+  return `<li class="riga"><button class="chi" type="button" data-c="${c}"><span class="foto">${immagine(d,i,"200w")}</span><span class="dati"><span class="nome">${titolo(d,i)}</span><span class="set">${esc([d.num[i],d.rar[d.r[i]]].filter(Boolean).join(" · "))}</span><span class="set">${esc((gioco==="tutti"?G[o.s].n+" · ":"")+setDi(e))}</span></span></button>`+
+  prezzi(o).map(p=>`<a class="p${p.meno?" meno":""}${p.v?"":" vuoto"}" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><span class="sito">${p.sito}</span><b>${p.v?euro(p.v):"Cerca ↗"}</b>${p.v&&p.sotto?`<i>${p.sotto}</i>`:""}</a>`).join("")+
+  `<button class="stella" type="button" data-p="${k}" aria-pressed="${si}" aria-label="Preferita: ${esc(d.nomi[d.n[i]])}">${si?"★":"☆"}</button></li>`;
+}
+function aggiungi(){
+  const n=ris.slice(mostrate,mostrate+PAGINA);if(n.length)$("lista").insertAdjacentHTML("beforeend",n.map(riga).join(""));
+  mostrate+=n.length;$("altre").hidden=mostrate>=ris.length;
+}
+
+function apri(c){
+  const o=dove(c),{d,i,k}=o,q=ricerche(o),e=d.esp[d.e[i]],P=prezzi(o),x=$("scheda");
+  const val=p=>p.v?`<b>${euro(p.v)}</b>`:"<small>nessun prezzo</small>",link=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+  x.innerHTML=`<div class="scheda"><figure><div class="foto">${immagine(d,i,"in_1000x1000")}</div>${d.img[i]<0?"<figcaption>Foto di un'altra stampa della stessa carta</figcaption>":d.v[i]?"<figcaption>Esistono più versioni: la foto può non essere quella esatta</figcaption>":""}</figure><div>
+  <h2 id="titolo">${titolo(d,i)}</h2><span class="set">${esc([G[o.s].n,d.num[i],d.rar[d.r[i]]].filter(Boolean).join(" · "))}</span><span class="set">${esc(setDi(e))}</span>${d.ja[d.n[i]]?`<span class="set" lang="ja">${esc(d.ja[d.n[i]])}</span>`:""}
+  <table>
+  <tr><th>Cardmarket</th><td>${val(P[0])}<small>${[d.tr[i]&&"tendenza "+euro(d.tr[i]),d.a30[i]&&"media 30 giorni "+euro(d.a30[i])].filter(Boolean).join(", ")}</small></td><td>${link(q.cm,"Apri")}</td></tr>
+  <tr><th>CardTrader</th><td>${val(P[1])}</td><td>${link(q.ct,"Apri")}</td></tr>
+  <tr><th>eBay</th><td>${val(P[2])}</td><td>${link(q.eb,"In vendita")}<br>${link(q.ebv,"Venduti")}</td></tr>
+  <tr><th>Mercari JP</th><td><label class="yen">¥ <input class="campo" id="yen" type="number" min="0" inputmode="numeric" placeholder="Prezzo visto" value="${yen[k]||""}"></label><small id="yenEur">${P[3].v?euro(P[3].v)+" al cambio BCE":"Scrivi il prezzo in yen per confrontarlo"}</small></td><td>${link(q.me,"In vendita")}<br>${link(q.mev,"Venduti")}</td></tr>
+  </table><button class="azione" type="button" data-p="${k}" aria-pressed="${pref.has(k)}">${pref.has(k)?"★ Tra le preferite":"☆ Aggiungi alle preferite"}</button></div></div><button class="chiudi" type="button" aria-label="Chiudi">✕</button>`;
+  $("yen").oninput=ev=>{const v=Math.round(+ev.target.value);if(v>0)yen[k]=v;else delete yen[k];salva("yen",yen);
+    $("yenEur").textContent=v>0?euro(v/info.cambio.JPY)+" al cambio BCE":"Scrivi il prezzo in yen per confrontarlo";
+    const b=document.querySelector(`.chi[data-c="${c}"]`);if(b)b.closest("li").outerHTML=riga(c)};
+  x.showModal();
+}
+function stella(b){
+  const k=b.dataset.p,si=!pref.has(k);si?pref.add(k):pref.delete(k);salva("preferite",[...pref]);
+  document.querySelectorAll(`[data-p="${k}"]`).forEach(x=>{x.setAttribute("aria-pressed",si);x.textContent=x.classList.contains("stella")?(si?"★":"☆"):(si?"★ Tra le preferite":"☆ Aggiungi alle preferite")});
+}
+
+function riempiEspansioni(){
+  const lista=[];SLUG.forEach(s=>{if(D[s]&&(gioco==="tutti"||gioco===s)){const n=new Map;D[s].e.forEach(e=>n.set(e,(n.get(e)||0)+1));
+    lista.push([s,D[s].esp.map((e,i)=>[i,e,n.get(i)]).sort((a,b)=>!a[1][1]-!b[1][1]||(b[1][4]||"").localeCompare(a[1][4]||""))])}});
+  const prima=$("esp").value;
+  $("esp").innerHTML='<option value="">Tutte le espansioni</option>'+lista.map(([s,l])=>`<optgroup label="${G[s].n}">`+l.map(([i,e,n])=>`<option value="${s}:${i}">${esc(setDi(e))} · ${n}</option>`).join("")+"</optgroup>").join("");
+  $("esp").value=prima;if($("esp").selectedIndex<0)$("esp").value="";
+}
+async function scegli(g){
+  gioco=g;salva("gioco",g);const mio=++giro;
+  document.querySelectorAll("#giochi button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.g===g));
+  const voglio=g==="tutti"?SLUG:[g];
+  if(voglio.some(s=>!D[s]))$("lista").innerHTML='<li class="vuota">Carico le carte…</li>',$("quante").textContent="",$("altre").hidden=true;
+  const esiti=await Promise.allSettled(voglio.map(carica));if(mio!==giro)return;
+  const persi=voglio.filter((s,i)=>esiti[i].status==="rejected");
+  if(persi.length)avvisa("Non riesco a caricare: "+persi.map(s=>G[s].n).join(", ")+". Controlla la connessione e riprova.");
+  riempiEspansioni();filtra();
+}
+
+function importa(){
+  const m=location.hash.match(/^#importa=(.+)$/);if(!m)return;
+  history.replaceState(null,"",location.pathname+location.search);
+  try{const x=JSON.parse(decodeURIComponent(m[1])),ok=k=>/^(pokemon|yugioh|dragonball|onepiece):\d+$/.test(k);
+    x.p.filter(ok).forEach(k=>pref.add(k));Object.entries(x.y).forEach(([k,v])=>{if(ok(k)&&v>0)yen[k]=+v});
+    salva("preferite",[...pref]);salva("yen",yen);avvisa("Preferite aggiunte a questo dispositivo")}
+  catch{avvisa("Il link delle preferite non è completo: copialo di nuovo")}
+}
+$("porta").onclick=async()=>{
+  if(!pref.size&&!Object.keys(yen).length)return avvisa("Non ci sono ancora preferite da copiare");
+  const u=location.href.split("#")[0]+"#importa="+encodeURIComponent(JSON.stringify({p:[...pref],y:yen}));
+  try{if(navigator.share&&matchMedia("(pointer:coarse)").matches)await navigator.share({title:"Listino Carte",url:u});
+    else{await navigator.clipboard.writeText(u);avvisa("Link copiato: aprilo sull'altro dispositivo")}}
+  catch(e){if(e.name!=="AbortError")prompt("Copia questo link e aprilo sull'altro dispositivo",u)}
+};
+
+$("giochi").innerHTML=[["tutti","Tutte"],...SLUG.map(s=>[s,G[s].n])].map(([s,n])=>`<button type="button" data-g="${s}">${n}</button>`).join("");
+$("giochi").onclick=e=>{const b=e.target.closest("button");if(b){$("esp").value="";scegli(b.dataset.g)}};
+let t;const dopo=()=>{clearTimeout(t);t=setTimeout(filtra,180)};
+["cerca","min","max"].forEach(i=>$(i).oninput=dopo);["esp","ordine"].forEach(i=>$(i).onchange=filtra);
+$("solo").onclick=()=>{soloPref=!soloPref;$("solo").setAttribute("aria-pressed",soloPref);filtra()};
+$("altre").onclick=aggiungi;
+new IntersectionObserver(v=>{if(v[0].isIntersecting&&!$("altre").hidden)aggiungi()},{rootMargin:"900px"}).observe($("altre"));
+document.addEventListener("click",e=>{const p=e.target.closest("[data-p]"),c=e.target.closest(".chi");if(p)stella(p);else if(c)apri(+c.dataset.c)});
+$("scheda").onclick=e=>{if(e.target===$("scheda")||e.target.closest(".chiudi"))$("scheda").close()};
+document.addEventListener("error",e=>{if(e.target.tagName==="IMG")e.target.replaceWith("senza foto")},true);
+addEventListener("hashchange",()=>{importa();filtra()});
+
+(async()=>{
+  importa();
+  try{const r=await fetch("dati/info.json",{cache:"no-cache"});if(!r.ok)throw 0;info=await r.json()}
+  catch{$("stato").textContent="Listini non disponibili. Controlla la connessione e ricarica la pagina.";return}
+  const tot=SLUG.reduce((a,s)=>a+info.giochi[s].carte,0),g=new Date(info.giochi.pokemon.aggiornato||info.generato);
+  $("stato").textContent=`${fi.format(tot)} carte, prezzi del ${g.toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"})}`;
+  $("cambio").textContent=`1 € = ¥ ${fi.format(info.cambio.JPY)}`;
+  scegli(gioco);
+})();
+</script>
+</body>
+</html>

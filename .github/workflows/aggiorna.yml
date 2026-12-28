@@ -1,0 +1,87 @@
+name: Aggiorna prezzi
+
+on:
+  schedule:
+    - cron: "20 4 * * *" # ogni giorno, dopo l'uscita dei listini Cardmarket
+  push:
+    branches: [main]
+    paths: ["site/index.html", "scripts/**", ".github/workflows/aggiorna.yml"]
+  workflow_dispatch:
+    inputs:
+      catalogo:
+        description: Ricostruisci anche il catalogo (nuove espansioni)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: aggiorna
+  cancel-in-progress: false
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    environment:
+      name: github-pages
+      url: ${{ steps.pubblica.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # Il lunedì si cercano le espansioni nuove. Se una fonte non risponde resta il catalogo precedente.
+      - name: Catalogo
+        run: |
+          if [ "$(date -u +%u)" = "1" ] && [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.catalogo }}" = "true" ]; then
+            if python scripts/catalogo.py --cache "$RUNNER_TEMP/cache"; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add dati/catalogo
+              git diff --cached --quiet || (git commit -m "Catalogo aggiornato" && git push)
+            else
+              echo "::warning::Catalogo non aggiornato"
+              git checkout -- dati/catalogo
+            fi
+          fi
+
+      # Prezzi CardTrader ed eBay già raccolti: si aggiornano a rotazione
+      - uses: actions/cache/restore@v4
+        with:
+          path: dati/stato
+          key: stato-${{ github.run_id }}
+          restore-keys: stato-
+      - name: Prezzi
+        run: python scripts/prezzi.py
+        env:
+          CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }}
+          EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+          EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+      - uses: actions/cache/save@v4
+        if: hashFiles('dati/stato/*.json') != ''
+        with:
+          path: dati/stato
+          key: stato-${{ github.run_id }}
+
+      # La pubblicazione parte solo quando GitHub Pages è attivo sul repository
+      - id: pages
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
+            echo "attivo=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages non è attivo: prezzi generati ma non pubblicati"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.attivo == 'si'
+        with:
+          path: site
+      - id: pubblica
+        if: steps.pages.outputs.attivo == 'si'
+        uses: actions/deploy-pages@v4

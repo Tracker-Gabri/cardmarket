@@ -1,0 +1,5 @@
+.cache/
+__pycache__/
+# Generati ogni giorno da scripts/prezzi.py
+site/dati/
+dati/stato/
