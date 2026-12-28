@@ -8,9 +8,9 @@
 <title>Listino Carte</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='7' width='16' height='22' rx='2.5' fill='%2393a4b5' transform='rotate(-10 12 18)'/%3E%3Crect x='11' y='4' width='16' height='22' rx='2.5' fill='%231f45c9'/%3E%3C/svg%3E">
 <style>
-:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;
+:root{--fondo:#e9edf1;--carta:#fff;--testo:#14202c;--tenue:#566575;--linea:#d3dae1;--blu:#1f45c9;--blu-testo:#fff;--meno:#0b6b45;--meno-fondo:#dcf3e7;--errore:#a3271b;--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;
 --col:minmax(0,1fr) repeat(4,132px) 44px}
-@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90}}
+@media(prefers-color-scheme:dark){:root{--fondo:#0f161d;--carta:#18222c;--testo:#e6edf3;--tenue:#9aabbb;--linea:#2a3743;--blu:#8fa9ff;--blu-testo:#0d1524;--meno:#7fdcb0;--meno-fondo:#143a2b;--errore:#ff9d90;--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--fondo);color:var(--testo);font:15px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
@@ -72,6 +72,23 @@ dialog::backdrop{background:rgb(8 14 20/.6)}
 .scheda td small{display:block;color:var(--tenue);font-size:13px}
 .yen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.yen input{width:120px}
 .azione{border:1px solid var(--linea);background:var(--carta);border-radius:8px;padding:9px 14px;min-height:42px;font-weight:600}
+.andamento{padding:0 24px 24px}
+.andamento h3{margin:0;font-size:17px}
+.andamento-testa{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;border-top:1px solid var(--linea);padding-top:18px}
+.periodo{display:flex;gap:4px}.periodo button{border:1px solid var(--linea);background:none;border-radius:7px;padding:6px 11px;min-height:36px;font-size:13.5px}
+.periodo button[aria-pressed=true]{border-color:var(--blu);color:var(--blu);font-weight:650}
+.legenda{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 6px;font-size:13px;color:var(--tenue)}
+.legenda span,.lettura span{display:inline-flex;align-items:center;gap:7px}
+.legenda svg,.lettura svg{flex:none}
+.tela{position:relative;touch-action:pan-y}.tela>svg{display:block;width:100%;overflow:visible}
+.tela text{fill:var(--tenue);font-size:12px;font-variant-numeric:tabular-nums}.tela text.forte{fill:var(--testo);font-weight:650}
+.lettura{position:absolute;top:0;pointer-events:none;background:var(--carta);border:1px solid var(--linea);border-radius:8px;padding:9px 11px;font-size:13px;box-shadow:0 4px 14px rgb(8 14 20/.16);display:grid;gap:3px;white-space:nowrap}.lettura[hidden]{display:none}
+.lettura b{font-variant-numeric:tabular-nums}.lettura span{color:var(--tenue)}
+.andamento .nota{color:var(--tenue);font-size:13px;margin:8px 0 0;max-width:75ch}
+.andamento details{margin-top:10px;font-size:13.5px}.andamento summary{cursor:pointer;color:var(--blu);padding:4px 0}
+.numeri{max-height:260px;overflow:auto;border:1px solid var(--linea);border-radius:8px;margin-top:6px}
+.numeri table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.numeri th,.numeri td{padding:6px 10px;text-align:right;white-space:nowrap;border-top:1px solid var(--linea)}
+.numeri th:first-child,.numeri td:first-child{text-align:left}.numeri thead th{position:sticky;top:0;background:var(--carta);border-top:0}
 #avviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--testo);color:var(--carta);padding:11px 18px;border-radius:8px;z-index:20;max-width:calc(100vw - 32px)}
 @media(max-width:900px){
  #filtri{grid-template-columns:repeat(2,minmax(0,1fr))}#cerca{grid-column:1/-1}.prezzi-min input{width:50%!important}#filtri button{width:100%}
@@ -81,7 +98,7 @@ dialog::backdrop{background:rgb(8 14 20/.6)}
  .p{text-align:left;margin:0;align-self:stretch;padding:6px 7px;background:var(--fondo)}.p .sito{display:block;font-size:11.5px;color:var(--tenue);white-space:nowrap}.p b{font-size:14.5px}.p.vuoto b{font-size:13.5px}.p i{font-size:11.5px}
 }
 @media(max-width:420px){.riga{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.scheda{grid-template-columns:1fr;padding:18px;gap:16px}.scheda figure{width:170px}h1{font-size:23px}}
+@media(max-width:640px){.scheda{grid-template-columns:1fr;padding:18px;gap:16px}.andamento{padding:0 18px 18px}.scheda figure{width:170px}h1{font-size:23px}}
 </style>
 </head>
 <body>
@@ -213,12 +230,96 @@ function apri(c){
   <tr><th>CardTrader</th><td>${val(P[1])}</td><td>${link(q.ct,"Apri")}</td></tr>
   <tr><th>eBay</th><td>${val(P[2])}</td><td>${link(q.eb,"In vendita")}<br>${link(q.ebv,"Venduti")}</td></tr>
   <tr><th>Mercari JP</th><td><label class="yen">¥ <input class="campo" id="yen" type="number" min="0" inputmode="numeric" placeholder="Prezzo visto" value="${yen[k]||""}"></label><small id="yenEur">${P[3].v?euro(P[3].v)+" al cambio BCE":"Scrivi il prezzo in yen per confrontarlo"}</small></td><td>${link(q.me,"In vendita")}<br>${link(q.mev,"Venduti")}</td></tr>
-  </table><button class="azione" type="button" data-p="${k}" aria-pressed="${pref.has(k)}">${pref.has(k)?"★ Tra le preferite":"☆ Aggiungi alle preferite"}</button></div></div><button class="chiudi" type="button" aria-label="Chiudi">✕</button>`;
-  $("yen").oninput=ev=>{const v=Math.round(+ev.target.value);if(v>0)yen[k]=v;else delete yen[k];salva("yen",yen);
+  </table><button class="azione" type="button" data-p="${k}" aria-pressed="${pref.has(k)}">${pref.has(k)?"★ Tra le preferite":"☆ Aggiungi alle preferite"}</button></div></div><section class="andamento" id="andamento" aria-label="Andamento dei prezzi"></section><button class="chiudi" type="button" aria-label="Chiudi">✕</button>`;
+  $("yen").oninput=ev=>{const v=Math.round(+ev.target.value);if(v>0)yen[k]=v;else delete yen[k];salva("yen",yen);segnaYen(k,v);disegna();
     $("yenEur").textContent=v>0?euro(v/info.cambio.JPY)+" al cambio BCE":"Scrivi il prezzo in yen per confrontarlo";
     const b=document.querySelector(`.chi[data-c="${c}"]`);if(b)b.closest("li").outerHTML=riga(c)};
-  x.showModal();
+  x.showModal();x.scrollTop=0;andamento(o);
 }
+// ---------- Grafico dell'andamento
+// Prezzi Mercari scritti a mano, uno per giorno: {"gioco:id":[[data,yen],…]}
+let yenStoria=leggi("yenStoria",{}),graf=null,periodo=90;
+const GIORNO=864e5,utc=g=>Date.UTC(g/1e4|0,(g/100|0)%100-1,g%100),oggiN=()=>{const d=new Date;return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())};
+const dataBreve=(t,anno)=>new Date(t).toLocaleDateString("it-IT",{day:"numeric",month:"short",...(anno&&{year:"numeric"}),timeZone:"UTC"});
+function segnaYen(k,v){const t=oggiN(),l=(yenStoria[k]||[]).filter(p=>p[0]!==t);if(v>0)l.push([t,v]);if(l.length)yenStoria[k]=l;else delete yenStoria[k];salva("yenStoria",yenStoria)}
+const SERIE=[{id:"t",n:"Cardmarket, tendenza",c:"--g1"},{id:"l",n:"Cardmarket, offerta più bassa",c:"--g1",tratto:"2 5"},{id:"c",n:"CardTrader, offerta più bassa",c:"--g2"},{id:"e",n:"eBay, mediana annunci",c:"--g3"},{id:"y",n:"Mercari JP, inseriti da te",c:"--g4"}];
+const chiave=s=>`<svg width="20" height="8" aria-hidden="true"><path d="M1 4H19" stroke="var(${s.c})" stroke-width="2" stroke-linecap="round"${s.tratto?` stroke-dasharray="${s.tratto}"`:""}/></svg>`;
+
+async function andamento(o){
+  graf=null;const q=$("andamento"),mio=o.k;q.dataset.k=mio;q.innerHTML='<p class="nota">Carico l\'andamento…</p>';
+  try{
+    const b=info.blocco,r=await fetch(`dati/storico/${o.s}/${Math.floor(o.i/b)}.json?v=${encodeURIComponent(info.generato)}`);if(!r.ok)throw 0;
+    const f=await r.json(),j=o.i%b,g=f.g.map(utc),punti={};
+    for(const s of "tlce"){let p=0;const testo=f[s]?.[j];punti[s]=testo?testo.split(",").map((x,n)=>[g[n],(p=x===""?p:+x)/100]).filter(x=>x[1]>0):[]}
+    if($("andamento")?.dataset.k!==mio)return;
+    graf={k:mio,punti,inizio:g[0],medie:[["Media 30 giorni",o.d.a30[o.i]],["Media 7 giorni",f.m[j][0]/100],["Ultimo giorno",f.m[j][1]/100],["Tendenza oggi",o.d.tr[o.i]]].filter(x=>x[1]>0)};
+    disegna();
+  }catch{if($("andamento")?.dataset.k===mio)$("andamento").innerHTML='<p class="nota">Andamento non disponibile. Controlla la connessione e riapri la carta.</p>'}
+}
+function scala(min,max){ // estremi e passi tondi
+  if(min===max){min*=.9;max*=1.1}
+  if(min<max*.5)min=0;
+  const g=(max-min)/4,e=10**Math.floor(Math.log10(g)),p=[1,2,2.5,5,10].find(x=>x*e>=g)*e;
+  const a=Math.floor(min/p+1e-9)*p,b=Math.ceil(max/p-1e-9)*p,t=[];for(let v=a;v<=b+p/2;v+=p)t.push(v);return{a,b,t,p};
+}
+const asse=(v,p)=>"€ "+v.toLocaleString("it-IT",{minimumFractionDigits:p<1?2:0,maximumFractionDigits:p<.01?3:p<1||p%1?2:0});
+
+function disegna(){
+  const q=$("andamento");if(!graf||!q)return;
+  const ap=q.querySelector("details")?.open,y=(yenStoria[graf.k]||(yen[graf.k]?[[oggiN(),yen[graf.k]]]:[])).map(([t,v])=>[t,v/info.cambio.JPY]);
+  const tutti=SERIE.map(s=>({...s,p:s.id==="y"?y:graf.punti[s.id]})).filter(s=>s.p.length);
+  const date=[...new Set(tutti.flatMap(s=>s.p.map(p=>p[0])))].sort((a,b)=>a-b);
+  if(date.length<2){medie(q);return}
+  const fine=date[date.length-1],lungo=(fine-date[0])/GIORNO,scelte=[[30,"30 giorni"],[90,"90 giorni"],[1e6,"Tutto"]].filter(([n],i)=>i===2||lungo>n);
+  const per=scelte.some(x=>x[0]===periodo)?periodo:1e6;
+  const serie=tutti.map(s=>({...s,p:s.p.filter(p=>p[0]>=fine-per*GIORNO)})).filter(s=>s.p.length);
+  q.innerHTML=`<div class="andamento-testa"><h3>Andamento del prezzo</h3>${scelte.length>1?`<div class="periodo" role="group" aria-label="Periodo">${scelte.map(([n,t])=>`<button type="button" data-n="${n}" aria-pressed="${n===per}">${t}</button>`).join("")}</div>`:""}</div>
+  <div class="legenda">${serie.map(s=>`<span>${chiave(s)}${s.n}</span>`).join("")}</div><div class="tela" tabindex="0" role="img" aria-label="Grafico dell'andamento dei prezzi in euro. Frecce sinistra e destra per scorrere le date."></div>
+  <p class="nota">${nota(serie)}</p><details${ap?" open":""}><summary>Vedi i numeri</summary><div class="numeri">${tabella(serie)}</div></details>`;
+  q.querySelectorAll(".periodo button").forEach(b=>b.onclick=()=>{periodo=+b.dataset.n;disegna();q.querySelector(`[data-n="${periodo}"]`)?.focus()});
+  linee(q.querySelector(".tela"),serie);
+}
+function nota(serie){
+  const manca=["CardTrader","eBay"].filter((n,i)=>!serie.some(s=>s.id==="ce"[i]));
+  return"Un valore al giorno, spedizione esclusa. Dove la linea si interrompe mancano i dati."+(manca.length?` ${manca.join(" ed ")}: ancora nessun prezzo per questa carta.`:"");
+}
+function tabella(serie){
+  const date=[...new Set(serie.flatMap(s=>s.p.map(p=>p[0])))].sort((a,b)=>b-a),m=serie.map(s=>new Map(s.p));
+  return`<table><thead><tr><th>Data</th>${serie.map(s=>`<th>${s.n}</th>`).join("")}</tr></thead><tbody>${date.map(t=>`<tr><td>${dataBreve(t,1)}</td>${m.map(x=>`<td>${x.has(t)?euro(x.get(t)):"–"}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function linee(tela,serie){
+  const W=tela.clientWidth,H=W<500?220:270,v=serie.flatMap(s=>s.p.map(p=>p[1])),S=scala(Math.min(...v),Math.max(...v));
+  const date=[...new Set(serie.flatMap(s=>s.p.map(p=>p[0])))].sort((a,b)=>a-b),t0=date[0],t1=date[date.length-1];
+  const ms=Math.max(...S.t.map(x=>asse(x,S.p).length))*6.6+12,L=ms,R=W-14,T=12,B=H-26,X=t=>t1===t0?(L+R)/2:L+(t-t0)/(t1-t0)*(R-L),Y=x=>B-(x-S.a)/(S.b-S.a)*(B-T);
+  let h=S.t.map(x=>`<line x1="${L}" x2="${R}" y1="${Y(x)}" y2="${Y(x)}" stroke="var(--linea)"/><text x="${L-8}" y="${Y(x)+4}" text-anchor="end">${asse(x,S.p)}</text>`).join("");
+  const nT=Math.max(2,Math.min(W<500?3:6,date.length)),anno=new Date(t0).getUTCFullYear()!==new Date(t1).getUTCFullYear();
+  for(let i=0;i<nT;i++){const t=t0+Math.round((t1-t0)/GIORNO*i/(nT-1))*GIORNO;h+=`<text x="${X(t)}" y="${H-6}" text-anchor="${i===0?"start":i===nT-1?"end":"middle"}">${dataBreve(t,anno)}</text>`}
+  // La linea si spezza se mancano più di 14 giorni di dati
+  [...serie].reverse().forEach(s=>{const tr=[];s.p.forEach((p,i)=>{if(!i||s.id!=="y"&&p[0]-s.p[i-1][0]>14*GIORNO)tr.push([]);tr[tr.length-1].push(p)});
+    tr.forEach(g=>{if(g.length>1)h+=`<path d="M${g.map(p=>X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)).join("L")}" fill="none" stroke="var(${s.c})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.tratto?` stroke-dasharray="${s.tratto}"`:""}/>`});
+    tr.forEach((g,i)=>{const p=g[g.length-1];if(g.length===1||i===tr.length-1)h+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${s.tratto?3:4}" fill="var(${s.c})" stroke="var(--carta)" stroke-width="2"/>`})});
+  tela.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${h}<line class="mira" y1="${T}" y2="${B}" stroke="var(--tenue)" visibility="hidden"/><g class="segni"></g></svg><div class="lettura" hidden></div>`;
+  const mira=tela.querySelector(".mira"),let_=tela.querySelector(".lettura"),segni=tela.querySelector(".segni"),m=serie.map(s=>new Map(s.p));let pos=date.length-1;
+  const mostra=i=>{pos=Math.max(0,Math.min(date.length-1,i));const t=date[pos],x=X(t);
+    mira.setAttribute("x1",x);mira.setAttribute("x2",x);mira.setAttribute("visibility","visible");
+    segni.innerHTML=serie.map((s,j)=>m[j].has(t)?`<circle cx="${x}" cy="${Y(m[j].get(t))}" r="4" fill="var(${s.c})" stroke="var(--carta)" stroke-width="2"/>`:"").join("");
+    let_.innerHTML=`<span>${dataBreve(t,1)}</span>`+serie.map((s,j)=>m[j].has(t)?`<span>${chiave(s)}<b style="color:var(--testo)">${euro(m[j].get(t))}</b> ${s.n.split(",")[0]}${s.id==="l"?" min.":""}</span>`:"").join("");
+    let_.hidden=false;const w=let_.offsetWidth;let_.style.left=Math.max(0,Math.min(W-w,x>W/2?x-w-12:x+12))+"px"};
+  const via=()=>{let_.hidden=true;mira.setAttribute("visibility","hidden");segni.innerHTML=""};
+  const cerca=e=>{const x=e.clientX-tela.getBoundingClientRect().left;let b=0;date.forEach((t,i)=>{if(Math.abs(X(t)-x)<Math.abs(X(date[b])-x))b=i});mostra(b)};
+  tela.onpointermove=cerca;tela.onpointerdown=cerca;tela.onpointerleave=via;tela.onblur=via;tela.onfocus=()=>{if(tela.matches(":focus-visible"))mostra(pos)};
+  tela.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();mostra(pos+d)}};
+}
+// Finché c'è un solo giorno di storico si mostrano le medie di vendita che Cardmarket pubblica
+function medie(q){
+  const m=graf.medie;
+  if(m.length<2){q.innerHTML='<div class="andamento-testa"><h3>Andamento del prezzo</h3></div><p class="nota">Questa carta non ha abbastanza vendite per disegnare un andamento.</p>';return}
+  q.innerHTML=`<div class="andamento-testa"><h3>Vendite su Cardmarket nell'ultimo mese</h3></div><div class="tela" role="img" aria-label="${m.map(x=>x[0]+" "+euro(x[1])).join(", ")}"></div><p class="nota">Lo storico giornaliero di questa carta parte dal ${dataBreve(graf.inizio,1)}. Dal prossimo aggiornamento qui comparirà la linea nel tempo di ogni sito con un prezzo.</p>`;
+  const tela=q.querySelector(".tela"),W=tela.clientWidth,H=200,T=26,B=H-26,max=Math.max(...m.map(x=>x[1])),f=W/m.length,Y=v=>B-v/max*(B-T);
+  tela.innerHTML=`<svg height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${B}" y2="${B}" stroke="var(--linea)"/>${m.map(([n,v],i)=>{const c=f*(i+.5),y=Math.min(Y(v),B-4);return`<path d="M${c-12} ${B}V${y+4}q0-4 4-4h16q4 0 4 4V${B}z" fill="var(--g1)"/><text class="forte" x="${c}" y="${y-8}" text-anchor="middle">${euro(v)}</text><text x="${c}" y="${H-8}" text-anchor="middle">${W<430?n.replace("Media ","").replace("Ultimo giorno","1 giorno").replace("Tendenza oggi","Oggi"):n}</text>`}).join("")}</svg>`;
+}
+let tR;addEventListener("resize",()=>{clearTimeout(tR);tR=setTimeout(()=>{if($("scheda").open)disegna()},150)});
+
 function stella(b){
   const k=b.dataset.p,si=!pref.has(k);si?pref.add(k):pref.delete(k);salva("preferite",[...pref]);
   document.querySelectorAll(`[data-p="${k}"]`).forEach(x=>{x.setAttribute("aria-pressed",si);x.textContent=x.classList.contains("stella")?(si?"★":"☆"):(si?"★ Tra le preferite":"☆ Aggiungi alle preferite")});

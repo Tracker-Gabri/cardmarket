@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from statistics import median
 
+import storico
 from comune import CATALOGO, GIOCHI, SITO, cardmarket, codice, pulisci, scarica, scarica_json, scrivi
 
 STATO = CATALOGO.parent / "stato"  # prezzi CardTrader/eBay già raccolti, riusati tra un giro e l'altro
@@ -124,6 +125,12 @@ def ebay(cid, segreto, candidati):
 
 # ------------------------------------------------------------ file per la pagina
 
+def prezzi_cm(l):
+    """(minimo, tendenza, medie 30/7/1 giorni). Le carte solo foil/reverse usano quel prezzo."""
+    s = "" if l.get("trend") or l.get("low") else ("-holo" if "low-holo" in l else "-foil")
+    return [l.get(k + s) or 0 for k in ("low", "trend", "avg30", "avg7", "avg1")]
+
+
 def gioco(slug, stato_ct, eb, candidati):
     conf = GIOCHI[slug]
     ct = stato_ct["prezzi"]
@@ -152,6 +159,7 @@ def gioco(slug, stato_ct, eb, candidati):
     nomi, ja, esp, rar = {}, [], {}, {"": 0}
     col = {k: [] for k in ("id", "n", "e", "num", "r", "v", "img", "low", "tr", "a30", "ct", "ctb", "eb")}
     prodotti.sort(key=lambda p: p["idProduct"])
+    medie = []
     for p in prodotti:
         i = p["idProduct"]
         c = cat["carte"].get(str(i)) or ["", "", 0, ""]
@@ -164,19 +172,23 @@ def gioco(slug, stato_ct, eb, candidati):
         e = p["idExpansion"]
         if e not in esp:
             esp[e] = [len(esp), [e] + (cat["esp"].get(str(e)) or ["", "", "", p["dateAdded"][:10]])]
-        l = listino.get(i, {})
-        # Alcune carte esistono solo in versione foil/reverse: si usa quel prezzo
-        s = "" if l.get("trend") or l.get("low") else ("-holo" if "low-holo" in l else "-foil")
+        low, tr, a30, a7, a1 = prezzi_cm(listino.get(i, {}))
+        medie.append([storico.cent(a7), storico.cent(a1)])
         ctp = ct.get(str(i)) or [0, 0]
         num = codice(p["name"]) or c[0]
         riga = {"id": i, "n": nomi[nome], "e": esp[e][0], "num": num, "r": rar.setdefault(c[1], len(rar)),
-                "v": versione.get(i, 0), "img": c[2], "low": l.get("low" + s) or 0, "tr": l.get("trend" + s) or 0,
-                "a30": l.get("avg30" + s) or 0, "ct": ctp[0], "ctb": ctp[1], "eb": (eb.get(str(i)) or [0])[0]}
+                "v": versione.get(i, 0), "img": c[2], "low": low, "tr": tr, "a30": a30,
+                "ct": ctp[0], "ctb": ctp[1], "eb": (eb.get(str(i)) or [0])[0]}
         for k, v in riga.items():
             col[k].append(v)
         # eBay non distingue le versioni (V.1, V.2) della stessa carta: si cercano solo quelle univoche
         if riga["tr"] >= 5 and not riga["v"]:
             candidati.append((i, " ".join(x for x in (re.sub(r"\s*\[.*?\]|//.*", "", nome), num) if x), riga["tr"]))
+    archivio = storico.aggiungi(storico.carica(slug), int(creato[:10].replace("-", "")), col["id"], {
+        s: [storico.cent(v) for v in col[k]] for s, k in zip("tlce", ("tr", "low", "ct", "eb"))})
+    archivio = storico.sfoltisci(archivio)
+    storico.salva(slug, archivio)
+    storico.pubblica(slug, archivio, col["id"], medie)
     for k in ("ct", "ctb", "eb"):
         if not any(col[k]):
             col[k] = []
@@ -198,8 +210,10 @@ def tutti():
 
 def main():
     cambio = cambi()
-    token = os.environ.get("CARDTRADER_TOKEN")
-    chiavi = os.environ.get("EBAY_CLIENT_ID"), os.environ.get("EBAY_CLIENT_SECRET")
+    # Quando cambia solo la pagina si riusano i prezzi CardTrader ed eBay già raccolti
+    interroga = os.environ.get("SOLO_PAGINA") != "true"
+    token = interroga and os.environ.get("CARDTRADER_TOKEN")
+    chiavi = interroga and os.environ.get("EBAY_CLIENT_ID"), os.environ.get("EBAY_CLIENT_SECRET")
     # Un problema con CardTrader o eBay non deve fermare i prezzi Cardmarket
     if token:
         try:
@@ -213,7 +227,7 @@ def main():
             info, _ = tutti()
         except Exception as e:
             print(f"::warning::eBay non aggiornato: {e}")
-    scrivi(SITO / "info.json", {"giochi": info, "cambio": cambio, "generato": datetime.now(timezone.utc).isoformat(timespec="minutes")})
+    scrivi(SITO / "info.json", {"giochi": info, "cambio": cambio, "blocco": storico.BLOCCO, "generato": datetime.now(timezone.utc).isoformat(timespec="minutes")})
 
 
 if __name__ == "__main__":

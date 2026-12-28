@@ -3,3 +3,4 @@ __pycache__/
 # Generati ogni giorno da scripts/prezzi.py
 site/dati/
 dati/stato/
+dati/storico/

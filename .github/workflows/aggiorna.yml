@@ -59,9 +59,19 @@ jobs:
           path: dati/stato
           key: stato-${{ github.run_id }}
           restore-keys: stato-
+      # Lo storico vive nel ramo "storico", riscritto ogni volta con un solo commit per non gonfiare il repository.
+      # Se il ramo esiste ma non si riesce a leggerlo il lavoro si ferma, per non sovrascriverlo.
+      - name: Leggi lo storico
+        run: |
+          pip install --quiet numpy
+          if git ls-remote --exit-code origin storico >/dev/null; then
+            git fetch --depth 1 origin storico
+            mkdir -p dati/storico && git archive FETCH_HEAD | tar -x -C dati/storico
+          elif [ $? -ne 2 ]; then exit 1; fi
       - name: Prezzi
         run: python scripts/prezzi.py
         env:
+          SOLO_PAGINA: ${{ github.event_name == 'push' }}
           MINUTI_CARDTRADER: ${{ inputs.minuti }}
           CARDTRADER_TOKEN: ${{ secrets.CARDTRADER_TOKEN }}
           EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
@@ -71,6 +81,18 @@ jobs:
         with:
           path: dati/stato
           key: stato-${{ github.run_id }}
+
+      - name: Salva lo storico
+        run: |
+          cd dati/storico
+          git init -q -b storico
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Storico prezzi"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" storico
+          rm -rf .git
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       # La pubblicazione parte solo quando GitHub Pages è attivo sul repository
       - id: pages

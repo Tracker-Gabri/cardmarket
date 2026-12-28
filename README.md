@@ -30,6 +30,12 @@ Poi **Actions → Aggiorna prezzi → Run workflow**.
 
 `.github/workflows/aggiorna.yml` gira ogni mattina, rigenera i prezzi e pubblica la pagina con GitHub Pages (**Settings → Pages → Source: GitHub Actions**). Il lunedì aggiorna anche il catalogo delle espansioni.
 
+## Andamento dei prezzi
+
+La scheda di ogni carta mostra un grafico con i prezzi dei vari siti nel tempo. `scripts/storico.py` salva un valore al giorno per 90 giorni, poi uno a settimana. L'archivio sta nel ramo `storico`: **non cancellarlo**, i giorni passati non si possono riscaricare.
+
+I listini Cardmarket di Pokémon precedenti al 28 dicembre 2026 (e due di Yu-Gi-Oh!) vengono dall'Internet Archive. I prezzi Mercari scritti a mano restano sul dispositivo.
+
 ## Preferite
 
 Le preferite e i prezzi Mercari restano sul singolo dispositivo. Il pulsante in fondo alla pagina crea un link per copiarli su un altro.
@@ -37,6 +43,7 @@ Le preferite e i prezzi Mercari restano sul singolo dispositivo. Il pulsante in 
 ## Provarla sul PC
 
 ```
+pip install numpy
 python scripts/prezzi.py
 python -m http.server 8765 -d site
 ```

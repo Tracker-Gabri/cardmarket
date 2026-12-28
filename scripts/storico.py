@@ -1,0 +1,98 @@
+"""Storico giornaliero dei prezzi, per il grafico nella scheda della carta.
+
+Archivio (ramo "storico" del repository, cartella dati/storico): per ogni gioco un file .npz con
+  ids     id Cardmarket delle carte
+  giorni  date come numero AAAAMMGG
+  t l c e tendenza e minimo Cardmarket, CardTrader, eBay: centesimi [carta, giorno], 0 = nessun prezzo
+Si tiene un valore al giorno per gli ultimi 90 giorni, poi uno a settimana.
+
+Per la pagina: site/dati/storico/<gioco>/<n>.json, un file ogni BLOCCO carte nell'ordine del listino.
+"""
+from datetime import date
+
+import numpy as np
+
+from comune import RADICE, SITO, scrivi
+
+ARCHIVIO = RADICE / "dati" / "storico"
+SERIE = "tlce"
+BLOCCO = 400
+
+
+def cent(v):
+    return min(int(round((v or 0) * 100)), 2_000_000_000)
+
+
+def carica(slug):
+    p = ARCHIVIO / f"{slug}.npz"
+    if not p.exists():
+        return {"ids": np.zeros(0, np.int64), "giorni": np.zeros(0, np.int64),
+                **{s: np.zeros((0, 0), np.int32) for s in SERIE}}
+    with np.load(p) as f:
+        return {k: f[k] for k in f.files}
+
+
+def aggiungi(a, giorno, ids, valori):
+    """Inserisce (o sostituisce) la colonna di un giorno. valori: {serie: centesimi nell'ordine di ids}."""
+    ids = np.asarray(ids, np.int64)
+    tutti = np.union1d(a["ids"], ids)
+    giorni = np.union1d(a["giorni"], [giorno]).astype(np.int64)
+    righe, colonne = np.searchsorted(tutti, a["ids"]), np.searchsorted(giorni, a["giorni"])
+    mie, mia = np.searchsorted(tutti, ids), int(np.searchsorted(giorni, giorno))
+    out = {"ids": tutti, "giorni": giorni}
+    for s in SERIE:
+        m = np.zeros((len(tutti), len(giorni)), np.int32)
+        if a[s].size:
+            m[np.ix_(righe, colonne)] = a[s]
+        if s in valori:
+            m[mie, mia] = valori[s]
+        out[s] = m
+    return out
+
+
+def data(g):
+    return date(g // 10000, g // 100 % 100, g % 100)
+
+
+def sfoltisci(a):
+    if not len(a["giorni"]):
+        return a
+    date_ = [data(int(g)) for g in a["giorni"]]
+    tieni, viste = [], set()
+    for i, d in enumerate(date_):
+        settimana = d.isocalendar()[:2]
+        if (date_[-1] - d).days <= 90 or settimana not in viste:
+            tieni.append(i)
+        viste.add(settimana)
+    return {**a, "giorni": a["giorni"][tieni], **{s: a[s][:, tieni] for s in SERIE}}
+
+
+def salva(slug, a):
+    ARCHIVIO.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(ARCHIVIO / f"{slug}.npz", **a)
+
+
+def compatta(riga):
+    """Centesimi separati da virgola; vuoto = come il precedente. Serie senza prezzi: stringa vuota."""
+    if not any(riga):
+        return ""
+    out, prima = [], None
+    for v in riga:
+        out.append("" if v == prima else str(v))
+        prima = v
+    return ",".join(out)
+
+
+def pubblica(slug, a, ids, medie):
+    """Scrive i blocchi per la pagina. medie: [media 7 giorni, media 1 giorno] per carta."""
+    cartella = SITO / "storico" / slug
+    if cartella.exists():
+        for f in cartella.glob("*.json"):
+            f.unlink()
+    posto = np.searchsorted(a["ids"], ids)
+    giorni = a["giorni"].tolist()
+    for inizio in range(0, len(ids), BLOCCO):
+        r = posto[inizio:inizio + BLOCCO]
+        serie = {s: [compatta(x) for x in a[s][r].tolist()] for s in SERIE}
+        scrivi(cartella / f"{inizio // BLOCCO}.json",
+               {"g": giorni, "m": medie[inizio:inizio + BLOCCO], **{s: v for s, v in serie.items() if any(v)}})
