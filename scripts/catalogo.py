@@ -394,6 +394,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
 
     esp_di = {p["idProduct"]: p["idExpansion"] for p in tutti}
     nomi_cm = {p["idProduct"]: p["name"] for p in tutti}
+    aggiunte = {p["idProduct"]: p["dateAdded"] for p in tutti}
     dati = {}
     for p in tutti:
         i = p["idProduct"]
@@ -509,6 +510,22 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
                 if rs:
                     attese[k] = (rs, [rar(r["rar"], p["idProduct"]) for r in rs], g)
                     break
+    if gioco == "yugioh":  # carte che Cardmarket chiama con un nome diverso dalla lista
+        for e, ps in per_esp.items():
+            if e not in liste or esp[e][2] != "JP":
+                continue
+            g = liste[e][0]
+            numeri = defaultdict(set)
+            for k, rs in g["carte"].items():
+                if rs and not rs[0].get("aggiunta"):
+                    numeri[coda(rs[0]["num"])].add(k)
+            fila = sorted({p["name"]: min(gruppi[e, p["name"]]) for p in ps}.items(), key=lambda x: x[1])
+            if None in numeri or any(len(v) > 1 for v in numeri.values()):
+                continue
+            for j, chiave in rarita.per_posizione([norm(n) for n, _ in fila], {n: next(iter(v)) for n, v in numeri.items()}).items():
+                k = (e, fila[j][0])
+                if k not in attese and len(g["carte"][chiave]) == len(gruppi[k]):
+                    attese[k] = (g["carte"][chiave], [rar(r["rar"], fila[j][1]) for r in g["carte"][chiave]], g)
     prove = defaultdict(lambda: [0, 0])
     for k, ids in gruppi.items():
         rs, poss, _ = attese.get(k, ((), (), None))
@@ -543,6 +560,13 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
         return (gioco == "yugioh" and esp[e][2] == "ALT" and prove[e][1] < 5 and "Hidden Arsenal" not in esp[e][0]
                 and fonti[0][e] and fonti[0][e][0][0] >= 0.9 and all(r.get("ovunque") for r in rs))
 
+    def liste_concordi(e, nome):
+        """Edizione straniera di una carta con una sola versione: la rarità, se ogni lista molto simile al set dice la stessa.
+        Provata sulle edizioni note: 201 giuste su 201."""
+        rs = [tuple(r["rar"] for r in g["carte"][norm(nome)]) for s, g in fonti[0][e] if s >= 0.9 and g["carte"].get(norm(nome))]
+        v = rarita.nome(gioco, rs[0][0]) if len(set(rs)) == 1 and len(rs[0]) == 1 else None
+        return v and v[0]
+
     listino = {x["idProduct"]: x.get("avg30") or x.get("trend") or 0 for x in cardmarket("prezzi", GIOCHI[gioco]["cm"])[0]}
     prezzo = listino.get
     minimo = {x["idProduct"]: x.get("low") or 0 for x in cardmarket("prezzi", GIOCHI[gioco]["cm"])[0]}
@@ -550,22 +574,64 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
     tutte = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     prima = tutte.get(gioco, {})
     # Ordine delle versioni imparato set per set
-    f_ordini = json.loads((CATALOGO / "ordini.json").read_text(encoding="utf-8")).get(gioco, {})
-    simili, ordini = defaultdict(list), {}
+    noto = json.loads((CATALOGO / "ordini.json").read_text(encoding="utf-8"))
+    f_ordini, ordini, regolari = noto.get(gioco, {}), {}, set()
+    numerazione = {}  # 16 = V.1 è l'ultimo id, 32 = non si sa se V.1 è il primo o l'ultimo
     if gioco == "yugioh":
+        per_set, inglesi = defaultdict(list), defaultdict(list)
         for k, ids in gruppi.items():
-            _, poss, _ = attese.get(k, ((), (), None))
-            nomi_k = tuple(v[0] for v in poss if v)
-            if len(ids) == len(poss) == len(nomi_k) == len(set(nomi_k)) > 1 and affidabile(k[0]):
-                simili[k[0], nomi_k].append(sorted(ids))
-        prezzi_set = {c: [[prezzo(i) or 0 for i in ids] for ids in lista] for c, lista in simili.items()}
-        # Per le convenzioni valgono anche le offerte: contano solo i rapporti tra versioni, su molti set
-        offerte = {c: [[prezzo(i) or minimo.get(i) or 0 for i in ids] for ids in lista] for c, lista in simili.items()}
-        coppie = rarita.convenzioni((c[1], p) for c, p in offerte.items() if esp[c[0]][2] == "JP" and str(c[0]) not in f_ordini)
-        for (e, nomi_k), p in prezzi_set.items():
-            scritto = f_ordini.get(str(e), [])
-            ordini[e, nomi_k] = [n for n in scritto if n in nomi_k] if set(nomi_k) <= set(scritto) else \
-                rarita.ordine_nel_set(nomi_k, p) or (rarita.ordine_per_convenzione(nomi_k, offerte[e, nomi_k], coppie) if esp[e][2] == "JP" else None)
+            per_set[k[0]].append((sorted(ids), k))
+            nomi_k = tuple(v[0] for v in attese.get(k, ((), (), None))[1] if v)
+            if esp[k[0]][2] == "EN" and len(ids) == len(nomi_k) == len(set(nomi_k)) > 1 and affidabile(k[0]):
+                inglesi[k[0], nomi_k].append(k)
+        for (_, nomi_k), ks in inglesi.items():
+            if o := rarita.ordine_nel_set(nomi_k, [[prezzo(i) or 0 for i in sorted(gruppi[k])] for k in ks]):
+                ordini.update(dict.fromkeys(ks, o))
+        for e, fila in per_set.items():
+            if esp[e][2] == "EN":  # qui la rarità viene da CardTrader: l'ordine serve solo quando si contraddice
+                continue
+            fila.sort()
+            scritto, doppie = f_ordini.get(str(e), []), noto["yugioh_illustrazioni"].get(str(e), {})
+            carte_set = []
+            for ids, k in fila:
+                nomi_k = [v[0] for v in attese.get(k, ((), (), None))[1] if v]
+                if str(len(ids)) in doppie and nomi_k and len(nomi_k) != len(ids):  # più illustrazioni con la stessa rarità ("*" = la prima della lista)
+                    nomi_k = [nomi_k[0] if n == "*" else n for n in doppie[str(len(ids))]]
+                elif len(nomi_k) != len(ids):
+                    nomi_k = None
+                elif set(nomi_k) & rarita.DI_PUNTA and set(nomi_k) & {"Ultimate Rare", "Collector's Rare"} and not set(nomi_k) <= set(scritto):
+                    nomi_k = None  # quale delle due viene prima cambia da un set all'altro
+                else:
+                    nomi_k = rarita.in_scala(nomi_k, scritto)
+                carte_set.append((nomi_k, [prezzo(i) or minimo.get(i) or 0 for i in ids]))
+            inserite = sorted(aggiunte[i] for ids, _ in fila for i in ids)
+            versi, regolare = rarita.versi(carte_set, .88 if "2022-05" <= inserite[len(inserite) // 2] < "2023-06-10" else .03)
+            if regolare > .9:
+                regolari.add(e)
+            for (ids, k), (nomi_k, _), v in zip(fila, carte_set, versi):
+                if v is not None and max(v, 1 - v) >= .95 and affidabile(e):
+                    ordini[k] = nomi_k if v > .5 else nomi_k[::-1]
+                    if v < .5:
+                        numerazione.update(dict.fromkeys(ids, 16))
+                elif len(ids) > 1 and e not in regolari:
+                    numerazione.update(dict.fromkeys(ids, 32))
+        for e, inizi in noto["yugioh_blocchi"].items():  # set con prima tutte le carte di una rarità, poi quelle della successiva
+            for ids, k in per_set[int(e)]:
+                base = [v[0] for v in attese.get(k, ((), (), None))[1] if v and v[0] in ("Super Rare", "Ultra Rare")]
+                if base:
+                    r = [next(r for da, r in reversed(inizi) if i >= da) for i in ids]
+                    ordini[k] = [base[0] if x == "*" else x for x in r]
+        # Versioni aggiuntive (seconde stampe, altri colori) di carte che in lista hanno una sola rarità
+        uniche = defaultdict(dict)
+        for k, ids in gruppi.items():
+            rs, poss, _ = attese.get(k, ((), (), None))
+            if len(ids) > len(rs) > 0 and all(poss) and len({v[0] for v in poss}) == 1 and affidabile(k[0]):
+                uniche[k[0]][k] = poss[0]
+        for e, carte_e in uniche.items():
+            dette = {k: [v[1] for i in gruppi[k] if dati[i]["voti"]
+                         for v in [rarita.nome(gioco, rarita.vota(dati[i]["voti"])[0])] if v and v[1]] for k in carte_e}
+            if rarita.concordi({k: v[1] for k, v in carte_e.items()}, dette):
+                ordini.update({k: [v[0]] * len(gruppi[k]) for k, v in carte_e.items()})
     for k, ids in gruppi.items():
         rs, poss, g = attese.get(k, ((), (), None))
         unici = list(dict.fromkeys(v[0] for v in poss if v))
@@ -573,18 +639,23 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
             if not esiti[i][0]:
                 certa = len(unici) == 1 and all(poss) and (len(ids) == len(rs) and affidabile(k[0]) or altra_lingua(k[0], rs))
                 esiti[i] = ["|".join(unici), certa]
+                if gioco == "yugioh" and not certa and len(ids) == 1 and esp[k[0]][2] == "ALT" and (r := liste_concordi(*k)):
+                    esiti[i] = [r, True]
             stessa_lingua = g and esp[k[0]][2] == g["lingua"]
             if len(ids) == len(rs) == 1 and rs[0]["id"] and stessa_lingua and affidabile(k[0]) and not dati[i]["foto"]:
                 dati[i]["tcg"] = dati[i]["foto"] = rs[0]["id"]
-        ordine = ordini.get((k[0], tuple(v[0] for v in poss if v)))
-        if ordine and len(ids) == len(poss) == len(ordine):
+        ordine = ordini.get(k)
+        if ordine:
             for i, r in zip(sorted(ids), ordine):  # CardTrader si contraddice: vale la rarità confermata dall'ordine del set
                 if dati[i]["voti"] and not esiti[i][1] and r in esiti[i][0].split("|"):
                     esiti[i] = [r, True]
         aperte = [i for i in ids if not esiti[i][1] and not dati[i]["voti"]]
-        if len(aperte) == len(ids) > 1 and affidabile(k[0]):
-            dedotte = dict(zip(sorted(ids), ordine)) if ordine and len(ids) == len(poss) == len(ordine) else \
-                rarita.deduci(gioco, ids, poss, prezzo)
+        if ordine:
+            for i, r in zip(sorted(ids), ordine):
+                if i in aperte and r != "?":
+                    esiti[i], dati[i]["dedotta"] = [r, True], True
+        elif len(aperte) == len(ids) > 1 and affidabile(k[0]) and not (gioco == "yugioh" and esp[k[0]][2] != "EN"):
+            dedotte = rarita.deduci(gioco, ids, poss, prezzo)
             nomi_poss = {v[0] for v in poss if v}
             # Una deduzione già fatta resta: i prezzi cambiano ogni giorno, la carta no
             if not dedotte and all(prima.get(str(i)) in nomi_poss for i in ids):
@@ -600,6 +671,8 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
     if gioco == "yugioh":
         di_gruppo = {i: k for k, ids in gruppi.items() for i in ids}
         for e, ps in per_esp.items():
+            if esp[e][2] != "EN" and e not in regolari:
+                continue
             intervalli = rarita.blocchi({p["idProduct"]: esiti[p["idProduct"]][0] for p in ps if esiti[p["idProduct"]][1]})
             for p in ps if intervalli else ():
                 i = p["idProduct"]
@@ -626,6 +699,7 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
     viste = json.loads((CATALOGO / "verificate.json").read_text(encoding="utf-8"))
     for i, c in dati.items():
         c["rar"], c["certa"] = esiti[i]
+        c["numerazione"] = numerazione.get(i, 0)
         if gioco == "magic" and (m := re.search(r"^(Art Series):|\b(Token|Emblem)\b", nomi_cm[i])):
             c["rar"], c["certa"] = m[1] or m[2], True
         b = ct["carte"].get(str(i))
@@ -641,6 +715,12 @@ def risolvi(gioco, per_esp, esp, fonti, tcg, dex, tipi):
         if c["rar"] == rarita.SENZA and c["fissa"]:
             c["rar"] = rarita.FISSA
     return dati
+
+
+# Set giapponesi di Yu-Gi-Oh! con troppi nomi ancora provvisori per riconoscerli da soli: {espansione: liste}.
+# Confermati dal numero di carte e dai titoli Cardmarket (dicembre 2026)
+RICONOSCIUTE = {6760: ("Deck-Build Pack: Glorious Victors",),
+                6666: ("Beyond the Brave", "Beyond the Brave +1 Expansion Pack")}
 
 
 def costruisci(gioco, cache):
@@ -690,6 +770,15 @@ def costruisci(gioco, cache):
         for g in sets:
             g["codici"] = {r["num"] for rs in g["carte"].values() for r in rs}
         nomi = migliori(chiavi_esp, sets, chiavi_gruppo, data_esp, codici_noti(per_esp, tcg))
+        per_nome = {(g["nome"], g["lingua"]): g for g in sets}
+        for e, (principale, *aggiunti) in RICONOSCIUTE.items():
+            if (principale, "JP") in per_nome and e in per_esp:
+                g = dict(per_nome[principale, "JP"])
+                g["carte"] = dict(g["carte"])
+                for n in aggiunti:
+                    for k, rs in per_nome[n, "JP"]["carte"].items():
+                        g["carte"].setdefault(k, [{**r, "aggiunta": True} for r in rs])
+                nomi[e] = [(1.0, g)]
 
     # Nome dell'espansione
     usati = defaultdict(list)
@@ -796,10 +885,11 @@ def costruisci(gioco, cache):
             if p["k"] in ja:
                 carte.setdefault(p["idProduct"], ["", "", 0, ""])[3] = ja[p["k"]]
 
-    # [numero, rarità ("A|B" se in dubbio), foto, nome giapponese, prodotto TCGplayer, versione, dubbi (1 rarità, 2 versione, 4 foto, 8 rarità dedotta)]
+    # [numero, rarità ("A|B" se in dubbio), foto, nome giapponese, prodotto TCGplayer, versione, dubbi (1 rarità, 2 versione, 4 foto, 8 rarità dedotta,
+    # 16 versioni numerate al contrario degli id, 32 numero di versione ignoto)]
     for i, d in dati.items():
         c = carte.setdefault(i, ["", "", 0, ""])
-        carte[i] = [c[0], d["rar"], c[2], c[3], d["tcg"], d["ver"], (not d["certa"]) + 2 * (not d["vercerta"]) + 4 * (not d["foto"]) + 8 * bool(d.get("dedotta"))]
+        carte[i] = [c[0], d["rar"], c[2], c[3], d["tcg"], d["ver"], (not d["certa"]) + 2 * (not d["vercerta"]) + 4 * (not d["foto"]) + 8 * bool(d.get("dedotta")) + d["numerazione"]]
     validi = {p["idProduct"] for p in prodotti}
     carte = {i: c for i, c in carte.items() if i in validi and any(c)}
     scrivi(CATALOGO / f"{gioco}.json", {"esp": esp, "carte": carte})

@@ -234,9 +234,9 @@ function ricerche({s,i,d}){
     me:`https://jp.mercari.com/search?keyword=${u(qm)}&status=on_sale`,mev:`https://jp.mercari.com/search?keyword=${u(qm)}&status=sold_out`};
 }
 const immagine=(d,i,g)=>d.img[i]?`<img loading="lazy" decoding="async" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/${Math.abs(d.img[i])}_${g}.jpg">`:"senza foto";
-function titolo(d,i){const[,a,b]=d.nomi[d.n[i]].match(/^(.*?)(?:\s*\[(.*)\])?$/)||[0,d.nomi[d.n[i]],""];return esc(a||d.nomi[d.n[i]])+(d.v[i]?` <small>V.${d.v[i]}</small>`:"")+(b?` <small>${esc(b)}</small>`:"")}
+function titolo(d,i){const[,a,b]=d.nomi[d.n[i]].match(/^(.*?)(?:\s*\[(.*)\])?$/)||[0,d.nomi[d.n[i]],""];return esc(a||d.nomi[d.n[i]])+(d.v[i]&&!(d.q[i]&32)?` <small>V.${d.v[i]}</small>`:"")+(b?` <small>${esc(b)}</small>`:"")}
 
-// Numero, rarità e versione. d.q: 1 = rarità in dubbio (più possibilità separate da |), 2 = versione in dubbio, 8 = rarità dedotta
+// Numero, rarità e versione. d.q: 1 = rarità in dubbio (più possibilità separate da |), 2 = versione in dubbio, 8 = rarità dedotta, 32 = numero di versione ignoto
 function dettagli(d,i,prima){
   const q=d.q[i],r=d.rar[d.r[i]],v=d.vers[d.ver[i]],x=[prima,d.num[i]].filter(Boolean).map(esc),dubbio=t=>`<span class="dubbio">${t}</span>`;
   if(q&1)x.push(r?esc(r.replace(/\|(?=[^|]*$)/," o ").replace(/\|/g,", ")):"",dubbio(r?"da verificare":"rarità da verificare"));else x.push(esc(r)+(q&8?' <span class="prob">(probabile)</span>':""));

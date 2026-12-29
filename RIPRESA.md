@@ -1,4 +1,4 @@
-# Da dove riprendere (aggiornato il 28 dicembre 2026)
+# Da dove riprendere (aggiornato il 29 dicembre 2026)
 
 Sito: https://tracker-gabri.github.io/cardmarket/ (pubblicato dal ramo `main`). Il lavoro in corso sta nel ramo `lavori-in-corso`.
 
@@ -20,11 +20,14 @@ Sito: https://tracker-gabri.github.io/cardmarket/ (pubblicato dal ramo `main`). 
 - Storico TCGplayer settimanale da febbraio 2024 (`scripts/tcgplayer.py`, finitura fissa per prodotto) e listini Cardmarket da Internet Archive, nel ramo `storico`.
 
 ## Da fare
-1. **Yu-Gi-Oh! (28 dicembre 2026):** 80,7% certe, 12,2% probabili, 6.315 da verificare. Le versioni si riconoscono dall'ordine degli id nel set:
-   - `dati/catalogo/ordini.json`: ordine delle rarità set per set, letto nei titoli Cardmarket trovati con il motore di ricerca (primo controllo su 65 titoli: 46 giusti, 1 sbagliato e poi corretto nel set 4694, 16 ancora da verificare, 2 non trovati; controllo finale su 30 titoli, in parte gli stessi: 29 giusti, 1 da verificare). Attenzione: anni vicini possono avere ordini diversi (Chaos Impact: V.3 Ultimate; Dark Neostorm: V.4 Ultimate). Non generalizzare senza un titolo.
-   - `rarita.ordine_nel_set` (prezzi del set, 99,3%), `ordine_per_convenzione` (coppie confermate in almeno 8 set), `blocchi` (99,9%).
-   - Scartate: V.1 più rara quando il prezzo scende (92,6%), quattro versioni in ordine di elenco.
-   - Set ancora aperti: 6061 Quarter Century Art Collection e 4539 Prismatic Art Collection (più illustrazioni), 6051, 6666, 5787, 6760 (senza nome), 4583 Rising Rampage, 4620 Cybernetic Horizon, 4592.
+1. **Yu-Gi-Oh! (29 dicembre 2026):** 81,0% certe, 15,0% probabili, 3.454 da verificare (erano 6.315). Corrette 1.172 rarità probabili che erano sbagliate.
+   - **L'ordine degli id NON è sempre l'ordine V.1, V.2.** I set giapponesi inseriti in blocco (quasi tutti tra maggio 2022 e giugno 2023, più 6485) sono "a serpentina": ogni carta comincia dalla rarità con cui è finita la precedente. Nei titoli Cardmarket V.1 è sempre la rarità più bassa, ma può essere l'ultimo id. Mai abbinare un titolo a un id contando la posizione: confrontare anche il prezzo della pagina con il listino.
+   - `rarita.versi`: verso di ogni carta. Prove: 36 su 36 sui voti CardTrader dei set a serpentina, 41 giuste e 0 sbagliate (5 lasciate dubbie) contro rarità e prezzo delle pagine Cardmarket, 96% nascondendo il prezzo della carta. Con tre o più prezzi il verso non sbaglia mai (circa 1.200 carte).
+   - `rarita.per_posizione`: carte rinominate riconosciute dal posto nel set (21.007 giuste, 0 sbagliate). `rarita.concordi`: seconde stampe (99,8%). `liste_concordi`: edizioni straniere (201 su 201).
+   - `ordini.json`: `yugioh` = ordine delle rarità dal basso all'alto, `yugioh_illustrazioni` = set con più illustrazioni ("*" = rarità base, "?" = ignota), `yugioh_blocchi` = set con prima tutte le carte di una rarità.
+   - `RICONOSCIUTE` in `catalogo.py`: 6760 Glorious Victors e 6666 Beyond the Brave (OCG).
+   - Restano aperti: circa 690 carte in raccolte senza nome né lista (6051, 5787, 6073, 6573, 6052; 4462 è "Misprints", errori di stampa), 500 carte giapponesi assenti dalle liste (5570, 4731, 4714), 730 con più versioni di quelle in lista (6667, 5550, 5891), 820 con verso o ordine non dimostrabile (4689, 4521, 4746), 510 in edizioni straniere non identificate (4630, 6985, 6986).
+   - Scartate: V.1 più rara quando il prezzo scende; "una sola rarità in lista vale per tutte le versioni" senza prove nel set (86%).
 2. **Rarità mancanti.** Weiss Schwarz (33% certe), World of Warcraft, Star Wars Destiny e Battle Spirits hanno solo TCGplayer, abbinato per nome del set. The Spoils e My Little Pony non hanno fonti. Servirebbe una fonte con l'id Cardmarket.
 3. **Link Cardmarket per lingua** (`&language=N`): non verificabile in automatico perché Cardmarket blocca i programmi, chiedere all'utente.
 4. **Pokémon chiusi il 28 dicembre 2026:** 95,4% certe e 2% probabili; tra le carte vendute almeno una volta 98,45% certe. Restano 1.992 carte, soprattutto edizioni indonesiane, thailandesi e cinesi senza alcuna fonte per la rarità. Regole provate e scartate perché sbagliano troppo: maggioranza tra ristampe per gli allenatori (75-84%), versioni full art da un solo set (82%). Altre raccolte riconosciute vanno in `dati/catalogo/espansioni.json`.

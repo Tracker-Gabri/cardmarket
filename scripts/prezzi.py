@@ -193,6 +193,7 @@ def gioco(slug, stato_ct, eb, candidati):
     for p in prodotti:
         gemelle[(p["idExpansion"], p["name"])].append(p["idProduct"])
     versione = {i: n for ids in gemelle.values() if len(ids) > 1 for n, i in enumerate(sorted(ids), 1)}
+    quante = {i: len(ids) for ids in gemelle.values() for i in ids}
 
     # Le espansioni senza nome prendono quello di CardTrader, se la maggioranza delle carte concorda
     voti = defaultdict(Counter)
@@ -228,7 +229,7 @@ def gioco(slug, stato_ct, eb, candidati):
         lf, tf = prezzi_foil(listino.get(i, {}))
         riga = {"id": i, "n": nomi[nome], "e": esp[e][0], "num": num, "r": rar.setdefault(c[1], len(rar)),
                 "ver": ver.setdefault(c[5], len(ver)), "q": c[6],
-                "v": versione.get(i, 0), "img": c[2], "low": low, "tr": tr, "a30": a30, "lf": lf, "tf": tf,
+                "v": versione.get(i, 0) if not c[6] & 16 else quante[i] + 1 - versione[i], "img": c[2], "low": low, "tr": tr, "a30": a30, "lf": lf, "tf": tf,
                 "ct": ctp[0], "ctb": ctp[1], "eb": (eb.get(str(i)) or [0])[0]}
         for k, v in riga.items():
             col[k].append(v)

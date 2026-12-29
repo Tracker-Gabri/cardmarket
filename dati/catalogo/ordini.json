@@ -16,7 +16,6 @@
 "6530": ["Common", "Normal Parallel Rare", "Super Rare", "Secret Rare", "Secret Rare (Special Red Version)"],
 "5222": ["Common", "Normal Parallel Rare", "Super Rare", "Secret Rare", "Secret Rare (Special Red Version)"],
 "5965": ["Common", "Normal Parallel Rare", "Super Rare", "Super Parallel Rare", "Ultra Rare", "Ultra Parallel Rare", "Secret Rare", "Secret Parallel Rare", "Quarter Century Secret Rare"],
-"5200": ["Common", "Super Rare", "Secret Rare"],
 "4562": ["Super Rare", "Ultra Rare", "Premium Gold Rare", "Secret Rare", "Collector's Rare"],
 "4626": ["Super Rare", "Ultra Rare", "Secret Rare", "Collector's Rare", "Ultimate Rare"],
 "4694": ["Super Rare", "Ultra Rare", "Secret Rare", "Collector's Rare", "Ultimate Rare"],
@@ -25,9 +24,7 @@
 "6508": ["Super Rare", "Ultra Rare", "Secret Rare", "Starlight Rare", "Collector's Rare", "Ultimate Rare"],
 "6512": ["Super Rare", "Ultra Rare", "Secret Rare", "Collector's Rare", "Ultimate Rare", "Starlight Rare"],
 "6420": ["Normal Parallel Rare", "Super Parallel Rare", "Ultra Parallel Rare", "Secret Parallel Rare", "Starlight Rare"],
-"6061": ["Super Rare", "Ultra Rare", "Secret Rare", "Quarter Century Secret Rare"],
 "5570": ["Super Rare", "Ultra Rare", "Secret Rare", "Quarter Century Secret Rare"],
-"4539": ["Normal Parallel Rare", "Super Rare", "Ultra Rare", "Secret Rare", "Starlight Rare"],
 "4550": ["Super Rare", "Ultra Rare", "Secret Rare", "Ultimate Rare", "Starlight Rare", "Holographic Rare"],
 "4546": ["Super Rare", "Ultra Rare", "Secret Rare", "Ultimate Rare", "Starlight Rare", "Holographic Rare"],
 "4540": ["Super Rare", "Ultra Rare", "Secret Rare", "Ultimate Rare", "Starlight Rare", "Holographic Rare"],
@@ -46,6 +43,21 @@
 "4594": ["Super Rare", "Ultra Rare", "Secret Rare", "20th Secret Rare", "Ultimate Rare", "Holographic Rare"],
 "4563": ["Super Rare", "Ultra Rare", "Secret Rare", "20th Secret Rare", "Ultimate Rare", "Holographic Rare"],
 "4577": ["Super Rare", "Ultra Rare", "Secret Rare", "Ultimate Rare", "20th Secret Rare", "Holographic Rare"],
-"4570": ["Super Rare", "Ultra Rare", "Secret Rare", "Ultimate Rare", "20th Secret Rare", "Holographic Rare"]
+"4570": ["Super Rare", "Ultra Rare", "Secret Rare", "Ultimate Rare", "20th Secret Rare", "Holographic Rare"],
+"4583": ["Super Rare", "Ultra Rare", "Secret Rare", "20th Secret Rare", "Ultimate Rare", "Holographic Rare"],
+"4620": ["Super Rare", "Ultra Rare", "Secret Rare", "20th Secret Rare", "Ultimate Rare", "Holographic Rare"],
+"6666": ["Common", "Rare", "Super Rare", "Ultra Rare", "Secret Rare", "Ultimate Rare", "Starlight Rare"],
+"6458": ["Common", "Rare", "Super Rare", "Ultra Rare", "Ultimate Rare", "Secret Rare", "Starlight Rare"]
+},
+"yugioh_illustrazioni": {
+"4539": {"5": ["*", "Secret Rare", "Secret Rare", "Starlight Rare", "Starlight Rare"]},
+"4562": {"5": ["*", "?", "Premium Gold Rare", "Secret Rare", "Collector's Rare"]},
+"5200": {"7": ["Normal Parallel Rare", "?", "?", "Ultra Rare", "Secret Rare", "Ultimate Rare", "Starlight Rare"]},
+"5701": {"6": ["*", "Ultra Rare", "Ultra Rare", "Secret Rare", "Secret Rare", "Quarter Century Secret Rare"], "5": ["*", "Ultra Rare", "Ultra Rare", "Secret Rare", "Secret Rare"]},
+"5981": {"4": ["Ultra Rare", "Ultra Rare", "Secret Rare", "Quarter Century Secret Rare"], "3": ["Ultra Rare", "Ultra Rare", "Secret Rare"]},
+"6690": {"4": ["*", "Secret Rare", "?", "Starlight Rare"]}
+},
+"yugioh_blocchi": {
+"6061": [[813098, "*"], [813115, "?"], [813116, "*"], [813169, "?"], [813170, "*"], [813246, "Secret Rare"], [813503, "Quarter Century Secret Rare"]]
 }
 }
